@@ -3,6 +3,10 @@ name: Build & Auto Release
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README*.md'
+      - 'docs/**'
+      - 'AGENTS.md'
     tags: ['v*']
   pull_request:
     branches: [main]
