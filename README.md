@@ -26,6 +26,16 @@ A lightweight, native macOS menu-bar utility (~14 MB RAM, zero Dock icon, zero t
 
 ## Quick Start
 
+### Option A: Download Prebuilt App (Recommended)
+
+Download the latest universal macOS `.dmg` or `.zip` from [GitHub Releases](https://github.com/hinson0/smart1/releases/latest), drag `smart1.app` into `/Applications`, and if macOS Gatekeeper blocks first launch (ad-hoc signed), run:
+
+```bash
+xattr -cr /Applications/smart1.app
+```
+
+### Option B: Build from Source
+
 ```bash
 # 1. Run unit tests (Swift Testing)
 swift test
@@ -83,6 +93,16 @@ Settings and your API key are persisted locally at `~/.smart1/config.json` (dire
 - DeepSeek API Key（或任意 OpenAI 兼容接口）
 
 ### 快速开始
+
+#### 方式一：直接下载预编译安装包（推荐）
+
+前往 [GitHub Releases](https://github.com/hinson0/smart1/releases/latest) 下载最新的 Universal 版 `.dmg` 或 `.zip`，将 `smart1.app` 拖入「应用程序」；由于采用 ad-hoc 自签名，首次打开若被 macOS 拦截可执行一次：
+
+```bash
+xattr -cr /Applications/smart1.app
+```
+
+#### 方式二：本地源码构建
 
 ```bash
 # 1. 运行全部单元测试

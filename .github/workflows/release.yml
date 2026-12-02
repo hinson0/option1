@@ -1,0 +1,95 @@
+name: Build & Auto Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smart1-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show toolchain versions
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version
+
+      - name: Verify Smart1Core purity
+        run: |
+          ! grep -rnE "import (AppKit|Carbon|SwiftUI)" Sources/Smart1Core/
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Compute release version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            VERSION="1.0.${GITHUB_RUN_NUMBER}"
+            TAG="v${VERSION}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Computed release tag: ${TAG} (version: ${VERSION})"
+
+      - name: Build Universal Release (.app, .dmg, .zip)
+        run: |
+          chmod +x scripts/bundle-app.sh
+          ./scripts/bundle-app.sh \
+            --release \
+            --universal \
+            --version "${{ steps.meta.outputs.version }}" \
+            --build-number "${{ github.run_number }}" \
+            --dist
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          NOTES_FILE="$(mktemp)"
+          cat > "$NOTES_FILE" <<EOF
+          ## smart1 ${RELEASE_TAG}
+
+          Native macOS menu-bar utility for instant in-place English translation via global hotkeys (\`⌥1\` / \`⌥2\`).
+
+          ### Install
+          1. Download \`smart1-v${APP_VERSION}-macos-universal.dmg\` (or \`.zip\`).
+          2. Drag \`smart1.app\` into \`/Applications\` (or \`~/Applications\`).
+          3. Because this release is ad-hoc signed (no Apple Developer ID), if macOS Gatekeeper blocks first launch, run:
+             \`\`\`bash
+             xattr -cr /Applications/smart1.app
+             \`\`\`
+          4. Grant **Accessibility** permission in **System Settings → Privacy & Security → Accessibility** and enter your DeepSeek API key in the menu-bar popover.
+          EOF
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" .build/dist/* --clobber
+          else
+            gh release create "$RELEASE_TAG" .build/dist/* \
+              --title "smart1 ${RELEASE_TAG}" \
+              --notes-file "$NOTES_FILE" \
+              --generate-notes \
+              --latest
+          fi
