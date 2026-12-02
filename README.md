@@ -8,6 +8,8 @@ A lightweight, native macOS menu-bar utility (~14 MB RAM, zero Dock icon, zero t
 
 Type in Chinese in WeChat and press **⌥1** (the default shortcut). smart1 replaces the text with conversational English in the same input box.
 
+https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
+
 ## Features
 
 - **No-Selection In-Place Translation**: Type Chinese (or mixed Chinese/English) in any input box and press a hotkey — `smart1` grabs the text, calls an OpenAI-compatible API (DeepSeek by default), and replaces it right where your cursor is.
@@ -79,6 +81,8 @@ Settings and your API key are persisted locally at `~/.smart1/config.json` (dire
 ### 演示视频
 
 在微信输入中文，按默认快捷键 **⌥1**，smart1 就会在同一个输入框里把中文替换成口语化英文。
+
+https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 ### 核心特性
 
