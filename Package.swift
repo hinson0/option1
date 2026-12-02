@@ -1,0 +1,38 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "smart1",
+    platforms: [
+        .macOS(.v14)
+    ],
+    products: [
+        .library(name: "Smart1Core", targets: ["Smart1Core"]),
+        .executable(name: "smart1", targets: ["Smart1App"])
+    ],
+    targets: [
+        .target(
+            name: "Smart1Core"
+        ),
+        .executableTarget(
+            name: "Smart1App",
+            dependencies: ["Smart1Core"],
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("SwiftUI"),
+                .linkedFramework("Carbon"),
+                .linkedFramework("ApplicationServices")
+            ]
+        ),
+        .testTarget(
+            name: "Smart1CoreTests",
+            dependencies: ["Smart1Core"],
+            swiftSettings: [
+                .unsafeFlags([
+                    "-plugin-path",
+                    "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
+                ])
+            ]
+        )
+    ]
+)

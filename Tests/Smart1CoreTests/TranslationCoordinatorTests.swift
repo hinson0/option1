@@ -1,0 +1,285 @@
+import Foundation
+import Testing
+@testable import Smart1Core
+
+private actor FakeClipboard: ClipboardManaging {
+    var currentValue: String = "ORIGINAL_USER_CLIPBOARD"
+    var restoreCount: Int = 0
+    var writtenStrings: [String] = []
+
+    func snapshot() async -> any Sendable {
+        currentValue
+    }
+
+    func writeString(_ value: String) async {
+        currentValue = value
+        writtenStrings.append(value)
+    }
+
+    func restore(_ snapshot: any Sendable) async {
+        if let saved = snapshot as? String {
+            currentValue = saved
+        }
+        restoreCount += 1
+    }
+}
+
+private actor FakeTextInteractor: TextInteracting {
+    var accessibilityGranted = true
+    var currentPID: Int32? = 100
+    var capturedResult: CapturedText? = CapturedText(text: "你好世界", fromSelection: false)
+    var pasteCount = 0
+
+    func setPID(_ pid: Int32?) {
+        currentPID = pid
+    }
+
+    func hasAccessibilityPermission() async -> Bool {
+        accessibilityGranted
+    }
+
+    func frontmostApplicationPID() async -> Int32? {
+        currentPID
+    }
+
+    func captureSelectionOrWholeBox() async -> CapturedText? {
+        capturedResult
+    }
+
+    func pasteAndSettle() async {
+        pasteCount += 1
+    }
+}
+
+private actor FakeHUD: HUDPresenting {
+    enum Event: Equatable, Sendable {
+        case translating(String)
+        case error(String)
+        case hidden
+    }
+
+    var events: [Event] = []
+
+    func showTranslating(label: String) async {
+        events.append(.translating(label))
+    }
+
+    func showError(_ message: String) async {
+        events.append(.error(message))
+    }
+
+    func hide() async {
+        events.append(.hidden)
+    }
+}
+
+private actor FakeTranslator: Translator {
+    var calls: [(text: String, mode: TranslationMode)] = []
+    var handler: @Sendable (String, TranslationMode) async throws -> String
+
+    init(handler: @escaping @Sendable (String, TranslationMode) async throws -> String) {
+        self.handler = handler
+    }
+
+    func translate(_ text: String, mode: TranslationMode, config: APIConfig) async throws -> String {
+        calls.append((text, mode))
+        return try await handler(text, mode)
+    }
+}
+
+private func testConfig(apiKey: String = "sk-test") -> AppConfig {
+    AppConfig(
+        api: APIConfig(apiKey: apiKey, baseURL: APIConfig.defaultBaseURL, model: APIConfig.defaultModel),
+        persona: .default,
+        hotkeys: .default
+    )
+}
+
+@Suite("TranslationCoordinatorTests")
+struct TranslationCoordinatorTests {
+    @Test("Translates captured selection, pastes English, hides HUD, and restores original clipboard")
+    func selectionSuccessFlow() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let translator = FakeTranslator { text, _ in
+            "Translated: \(text)"
+        }
+        await interactor.setCaptured(CapturedText(text: "选中这段", fromSelection: true))
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:])
+
+        #expect(await clipboard.writtenStrings == ["Translated: 选中这段"])
+        #expect(await interactor.pasteCount == 1)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.restoreCount == 1)
+        #expect(await hud.events == [.translating("口语"), .hidden])
+    }
+
+    @Test("Falls back to whole-box capture and translates with persona mode")
+    func wholeBoxPersonaFlow() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let translator = FakeTranslator { _, mode in
+            "Result for \(mode.hudLabel)"
+        }
+        await interactor.setCaptured(CapturedText(text: "这个接口超时了", fromSelection: false))
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud
+        )
+        let csMode = TranslationMode.persona(label: "计算机", instruction: PersonaPreset.computerScience.instruction)
+
+        await coordinator.triggerAndWait(mode: csMode, config: testConfig(), environment: [:])
+
+        #expect(await clipboard.writtenStrings == ["Result for 计算机"])
+        #expect(await interactor.pasteCount == 1)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await hud.events == [.translating("计算机"), .hidden])
+    }
+
+    @Test("Aborts without calling API when input is empty or whitespace and restores clipboard")
+    func emptyInputAbortsCleanly() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let translator = FakeTranslator { _, _ in "Should not run" }
+        await interactor.setCaptured(CapturedText(text: "   \n  ", fromSelection: false))
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:])
+
+        #expect(await translator.calls.isEmpty)
+        #expect(await interactor.pasteCount == 0)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.restoreCount == 1)
+        #expect(await hud.events == [.error(Smart1Error.emptyInput.hudMessage)])
+    }
+
+    @Test("Skips pasting and restores clipboard when frontmost app changes mid-translation")
+    func focusChangedAbortsPaste() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let translator = FakeTranslator { _, _ in
+            await interactor.setPID(202)
+            return "Hello from old window"
+        }
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:])
+
+        #expect(await interactor.pasteCount == 0)
+        #expect(await clipboard.writtenStrings.isEmpty)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.restoreCount == 1)
+        #expect(await hud.events == [.translating("口语"), .error(Smart1Error.focusChanged.hudMessage)])
+    }
+
+    @Test("Leaves user input intact, restores clipboard, and shows HUD error on API failure")
+    func apiFailureRestoresClipboard() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let translator = FakeTranslator { _, _ in
+            throw Smart1Error.apiError(statusCode: 429, message: "Rate limited")
+        }
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:])
+
+        #expect(await interactor.pasteCount == 0)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.restoreCount == 1)
+        #expect(await hud.events == [.translating("口语"), .error("翻译接口错误 (429)")])
+    }
+
+    @Test("Rapid re-trigger cancels first in-flight translation and only pastes latest result")
+    func rapidRetriggerCancelsStaleRun() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let gate = AsyncGate()
+
+        let translator = FakeTranslator { _, mode in
+            if case .colloquial = mode {
+                await gate.signalStarted()
+                try await Task.sleep(for: .seconds(5))
+                return "STALE_RESULT"
+            }
+            return "LATEST_RESULT"
+        }
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud
+        )
+
+        await coordinator.trigger(mode: .colloquial(), config: testConfig(), environment: [:])
+        await gate.waitUntilStarted()
+
+        let csMode = TranslationMode.persona(label: "计算机", instruction: PersonaPreset.computerScience.instruction)
+        await coordinator.triggerAndWait(mode: csMode, config: testConfig(), environment: [:])
+
+        #expect(await clipboard.writtenStrings == ["LATEST_RESULT"])
+        #expect(await interactor.pasteCount == 1)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+    }
+}
+
+private extension FakeTextInteractor {
+    func setCaptured(_ value: CapturedText?) {
+        capturedResult = value
+    }
+}
+
+private actor AsyncGate {
+    private var started = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func signalStarted() {
+        started = true
+        for waiter in waiters {
+            waiter.resume()
+        }
+        waiters.removeAll()
+    }
+
+    func waitUntilStarted() async {
+        if started { return }
+        await withCheckedContinuation { cont in
+            waiters.append(cont)
+        }
+    }
+}
