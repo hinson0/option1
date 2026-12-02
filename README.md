@@ -4,6 +4,10 @@
 
 A lightweight, native macOS menu-bar utility (~14 MB RAM, zero Dock icon, zero third-party dependencies) that translates whatever you just typed into English **in-place** via global hotkeys — without switching windows, copy-pasting, or popup interruptions.
 
+## Demo
+
+Type in Chinese in WeChat and press **⌥1** (the default shortcut). smart1 replaces the text with conversational English in the same input box.
+
 ## Features
 
 - **No-Selection In-Place Translation**: Type Chinese (or mixed Chinese/English) in any input box and press a hotkey — `smart1` grabs the text, calls an OpenAI-compatible API (DeepSeek by default), and replaces it right where your cursor is.
@@ -71,6 +75,10 @@ Settings and your API key are persisted locally at `~/.smart1/config.json` (dire
 [Back to English](#smart1)
 
 `smart1` 是一个原生 Swift 编写的 macOS 轻量菜单栏工具（空闲物理内存约 14 MB、无 Dock 图标、零第三方依赖）：在任意文字输入框打完中文后，**无需选中、无需切窗口、无需弹窗确认**，按下全局快捷键即可原地直接替换成英文。
+
+### 演示视频
+
+在微信输入中文，按默认快捷键 **⌥1**，smart1 就会在同一个输入框里把中文替换成口语化英文。
 
 ### 核心特性
 
