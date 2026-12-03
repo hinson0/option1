@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'README*.md'
+      - 'CHANGELOG.md'
       - 'docs/**'
       - 'AGENTS.md'
     tags: ['v*']
@@ -13,15 +14,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: smart1-release-${{ github.ref }}
+  group: option1-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  build-and-test:
     runs-on: macos-15
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,9 +38,9 @@ jobs:
           swift --version
           xcodebuild -version
 
-      - name: Verify Smart1Core purity
+      - name: Verify Option1Core purity
         run: |
-          ! grep -rnE "import (AppKit|Carbon|SwiftUI)" Sources/Smart1Core/
+          ! grep -rnE "import (AppKit|Carbon|SwiftUI)" Sources/Option1Core/
 
       - name: Run unit tests
         run: swift test
@@ -48,7 +52,7 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
             VERSION="${TAG#v}"
           else
-            VERSION="1.0.${GITHUB_RUN_NUMBER}"
+            VERSION="2.0.${GITHUB_RUN_NUMBER}"
             TAG="v${VERSION}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
@@ -56,43 +60,65 @@ jobs:
           echo "Computed release tag: ${TAG} (version: ${VERSION})"
 
       - name: Build Universal Release (.app, .dmg, .zip)
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           chmod +x scripts/bundle-app.sh
           ./scripts/bundle-app.sh \
             --release \
             --universal \
-            --version "${{ steps.meta.outputs.version }}" \
-            --build-number "${{ github.run_number }}" \
+            --version "$APP_VERSION" \
+            --build-number "$BUILD_NUMBER" \
             --dist
 
-      - name: Publish GitHub Release
+      - name: Upload release artifacts
         if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: option1-dist
+          path: .build/dist/*
+
+  publish-release:
+    needs: build-and-test
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: option1-dist
+          path: .build/dist
+
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
-          APP_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ needs.build-and-test.outputs.tag }}
+          APP_VERSION: ${{ needs.build-and-test.outputs.version }}
         run: |
           NOTES_FILE="$(mktemp)"
           cat > "$NOTES_FILE" <<EOF
-          ## smart1 ${RELEASE_TAG}
+          ## option1 ${RELEASE_TAG}
 
-          Native macOS menu-bar utility for instant in-place English translation via global hotkeys (\`⌥1\` / \`⌥2\`).
+          Native macOS menu-bar utility for instant in-place translation and read-only selection cards via global hotkeys (\`⌥1\` / \`⌥2\`).
 
           ### Install
-          1. Download \`smart1-v${APP_VERSION}-macos-universal.dmg\` (or \`.zip\`).
-          2. Drag \`smart1.app\` into \`/Applications\` (or \`~/Applications\`).
+          1. Download \`option1-v${APP_VERSION}-macos-universal.dmg\` (or \`.zip\`).
+          2. Drag \`option1.app\` into \`/Applications\` (or \`~/Applications\`).
           3. Because this release is ad-hoc signed (no Apple Developer ID), if macOS Gatekeeper blocks first launch, run:
              \`\`\`bash
-             xattr -cr /Applications/smart1.app
+             xattr -cr /Applications/option1.app
              \`\`\`
-          4. Grant **Accessibility** permission in **System Settings → Privacy & Security → Accessibility** and enter your DeepSeek API key in the menu-bar popover.
+          4. Grant **Accessibility** permission in **System Settings → Privacy & Security → Accessibility** and enter your DeepSeek API key in the main window.
           EOF
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" .build/dist/* --clobber
           else
             gh release create "$RELEASE_TAG" .build/dist/* \
-              --title "smart1 ${RELEASE_TAG}" \
+              --title "option1 ${RELEASE_TAG}" \
               --notes-file "$NOTES_FILE" \
               --generate-notes \
               --latest

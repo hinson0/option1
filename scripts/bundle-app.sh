@@ -8,7 +8,7 @@ BUILD_CONFIG="debug"
 INSTALL_MODE=false
 UNIVERSAL_MODE=false
 DIST_MODE=false
-APP_VERSION="1.0.0"
+APP_VERSION="2.0.0"
 BUILD_NUMBER="1"
 
 while [[ $# -gt 0 ]]; do
@@ -49,8 +49,16 @@ while [[ $# -gt 0 ]]; do
 done
 
 APP_VERSION="${APP_VERSION#v}"
+if [[ ! "$APP_VERSION" =~ ^[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?$ ]]; then
+  echo "[option1] Invalid --version: $APP_VERSION" >&2
+  exit 1
+fi
+if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+  echo "[option1] Invalid --build-number: $BUILD_NUMBER" >&2
+  exit 1
+fi
 
-echo "[smart1] Building ($BUILD_CONFIG, universal=$UNIVERSAL_MODE, version=$APP_VERSION build=$BUILD_NUMBER)..."
+echo "[option1] Building ($BUILD_CONFIG, universal=$UNIVERSAL_MODE, version=$APP_VERSION build=$BUILD_NUMBER)..."
 if [[ "$UNIVERSAL_MODE" == true ]]; then
   swift build -c release --arch arm64 --arch x86_64
   BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
@@ -61,19 +69,19 @@ else
   swift build
   BIN_DIR="$(swift build --show-bin-path)"
 fi
-BIN_PATH="$BIN_DIR/smart1"
+BIN_PATH="$BIN_DIR/option1"
 
 if [[ ! -x "$BIN_PATH" ]]; then
-  echo "[smart1] Built binary not found at $BIN_PATH" >&2
+  echo "[option1] Built binary not found at $BIN_PATH" >&2
   exit 1
 fi
 
-APP_DIR="$ROOT_DIR/.build/smart1.app"
+APP_DIR="$ROOT_DIR/.build/option1.app"
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
-cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/smart1"
-chmod +x "$APP_DIR/Contents/MacOS/smart1"
+cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/option1"
+chmod +x "$APP_DIR/Contents/MacOS/option1"
 
 cat > "$APP_DIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -83,15 +91,15 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <key>CFBundleDevelopmentRegion</key>
   <string>zh_CN</string>
   <key>CFBundleExecutable</key>
-  <string>smart1</string>
+  <string>option1</string>
   <key>CFBundleIdentifier</key>
-  <string>com.smart1.app</string>
+  <string>com.option1.app</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>smart1</string>
+  <string>option1</string>
   <key>CFBundleDisplayName</key>
-  <string>smart1</string>
+  <string>option1</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -108,7 +116,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "[smart1] Ad-hoc signing $APP_DIR..."
+echo "[option1] Ad-hoc signing $APP_DIR..."
 codesign --force --deep --sign - "$APP_DIR" >/dev/null
 plutil -lint "$APP_DIR/Contents/Info.plist"
 codesign --verify --deep --strict "$APP_DIR"
@@ -116,11 +124,11 @@ codesign --verify --deep --strict "$APP_DIR"
 if [[ "$INSTALL_MODE" == true ]]; then
   DEST_DIR="$HOME/Applications"
   mkdir -p "$DEST_DIR"
-  DEST_APP="$DEST_DIR/smart1.app"
+  DEST_APP="$DEST_DIR/option1.app"
   rm -rf "$DEST_APP"
   cp -R "$APP_DIR" "$DEST_APP"
   codesign --force --deep --sign - "$DEST_APP" >/dev/null
-  echo "[smart1] Installed to $DEST_APP"
+  echo "[option1] Installed to $DEST_APP"
 fi
 
 if [[ "$DIST_MODE" == true ]]; then
@@ -129,22 +137,22 @@ if [[ "$DIST_MODE" == true ]]; then
   rm -rf "$DIST_DIR" "$STAGING_DIR"
   mkdir -p "$DIST_DIR" "$STAGING_DIR"
 
-  ARCH_LABEL="macos-arm64"
+  ARCH_LABEL="macos-$(uname -m)"
   if [[ "$UNIVERSAL_MODE" == true ]]; then
     ARCH_LABEL="macos-universal"
   fi
 
-  ZIP_NAME="smart1-v${APP_VERSION}-${ARCH_LABEL}.zip"
-  DMG_NAME="smart1-v${APP_VERSION}-${ARCH_LABEL}.dmg"
+  ZIP_NAME="option1-v${APP_VERSION}-${ARCH_LABEL}.zip"
+  DMG_NAME="option1-v${APP_VERSION}-${ARCH_LABEL}.dmg"
 
-  echo "[smart1] Creating $ZIP_NAME..."
+  echo "[option1] Creating $ZIP_NAME..."
   ditto -c -k --sequesterRsrc --keepParent "$APP_DIR" "$DIST_DIR/$ZIP_NAME"
 
-  echo "[smart1] Creating $DMG_NAME..."
-  cp -R "$APP_DIR" "$STAGING_DIR/smart1.app"
+  echo "[option1] Creating $DMG_NAME..."
+  cp -R "$APP_DIR" "$STAGING_DIR/option1.app"
   ln -s /Applications "$STAGING_DIR/Applications"
   hdiutil create \
-    -volname "smart1 v${APP_VERSION}" \
+    -volname "option1 v${APP_VERSION}" \
     -srcfolder "$STAGING_DIR" \
     -ov \
     -format UDZO \
@@ -152,8 +160,8 @@ if [[ "$DIST_MODE" == true ]]; then
   rm -rf "$STAGING_DIR"
 
   (cd "$DIST_DIR" && shasum -a 256 "$ZIP_NAME" "$DMG_NAME" > SHA256SUMS.txt)
-  echo "[smart1] Release artifacts ready in $DIST_DIR:"
+  echo "[option1] Release artifacts ready in $DIST_DIR:"
   ls -lh "$DIST_DIR"
 else
-  echo "[smart1] Bundled at $APP_DIR"
+  echo "[option1] Bundled at $APP_DIR"
 fi

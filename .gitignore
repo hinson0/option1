@@ -4,3 +4,7 @@
 .DS_Store
 .env
 config.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/config.local.json
