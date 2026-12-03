@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T14:12:00+08:00",
+  "title": "Design System: option1",
+  "extensions": {
+    "colorMeta": {
+      "sidebar-graphite-dark": {
+        "role": "neutral",
+        "displayName": "Sidebar Graphite",
+        "canonical": "#1B1B1E",
+        "tonalRamp": ["#0D0D10", "#131315", "#1B1B1E", "#222225", "#2E2E33", "#3A3A40", "#8F8F9B", "#F2F2F5"]
+      },
+      "canvas-obsidian-dark": {
+        "role": "neutral",
+        "displayName": "Canvas Obsidian",
+        "canonical": "#131315",
+        "tonalRamp": ["#0B0B0D", "#131315", "#17171A", "#222225", "#303035", "#636875", "#A6A6B0", "#FAFAFC"]
+      },
+      "cobalt-fill-dark": {
+        "role": "primary",
+        "displayName": "Cobalt Fill",
+        "canonical": "#2563EB",
+        "tonalRamp": ["#102459", "#1B3BB8", "#1D4ED8", "#2563EB", "#4D8BFF", "#82B1FF", "#BFD7FF", "#EFF6FF"]
+      },
+      "status-green-fill": {
+        "role": "semantic",
+        "displayName": "Verified Green",
+        "canonical": "#15803D",
+        "tonalRamp": ["#052E16", "#14532D", "#15803D", "#16A34A", "#22C55E", "#32D583", "#86EFAC", "#ECFDF5"]
+      },
+      "status-amber-dark": {
+        "role": "semantic",
+        "displayName": "Attention Amber",
+        "canonical": "#F59E0B",
+        "tonalRamp": ["#451A03", "#78350F", "#B45309", "#D97706", "#F59E0B", "#FBBF24", "#FDE68A", "#FFFBEB"]
+      }
+    },
+    "typographyMeta": {
+      "pane-title": { "displayName": "Pane Title", "purpose": "Top title for each of the 4 sidebar detail panes." },
+      "card-heading": { "displayName": "Card Heading", "purpose": "Grouped setting card header." },
+      "body": { "displayName": "Setting Row Body", "purpose": "Primary label for setting rows and navigation items." },
+      "caption": { "displayName": "Setting Subtitle", "purpose": "Secondary explanatory copy beneath setting titles." },
+      "mono-data": { "displayName": "Monospaced Data", "purpose": "Hotkeys, API fields, model IDs, latencies, and POSIX modes." }
+    },
+    "shadows": [
+      { "name": "floating-panel", "value": "0 24px 56px rgba(0,0,0,0.45)", "purpose": "OS-level separation for floating read-only translation card and HUD pill over external apps." }
+    ],
+    "motion": [
+      { "name": "hud-waveform", "value": "420ms ease-in-out alternate (disabled under Reduce Motion)", "purpose": "Subtle 5-bar cobalt waveform pulse during active translation requests." },
+      { "name": "panel-enter", "value": "160ms cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Crisp reveal for transient floating translation card." }
+    ],
+    "breakpoints": [
+      { "name": "window-min", "value": "760px" },
+      { "name": "window-default", "value": "840px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Shortcut Recorder Capsule",
+      "kind": "custom",
+      "refersTo": "shortcut-capsule",
+      "description": "Wide recessed hotkey capture capsule with inline per-slot reset action.",
+      "html": "<div class=\"ds-shortcut\"><span class=\"ds-shortcut-val\">⌥ + 1</span><button class=\"ds-shortcut-reset\" aria-label=\"恢复默认\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5\"/></svg></button></div>",
+      "css": ".ds-shortcut { width: 210px; height: 34px; border-radius: 8px; background: #303035; color: #F2F2F5; display: inline-flex; align-items: center; justify-content: space-between; padding: 0 8px 0 12px; font-family: ui-monospace, SF Mono, monospace; font-size: 12.5px; border: 1px solid transparent; transition: background 140ms ease, border-color 140ms ease; } .ds-shortcut:hover { background: #3A3A40; } .ds-shortcut:focus-within { background: rgba(37,99,235,0.20); border-color: rgba(130,177,255,0.42); color: #82B1FF; } .ds-shortcut-reset { background: transparent; border: none; color: #A6A6B0; cursor: pointer; display: grid; place-items: center; padding: 4px; border-radius: 6px; } .ds-shortcut-reset:hover { color: #F2F2F5; background: rgba(255,255,255,0.08); }"
+    },
+    {
+      "name": "Grouped Setting Card",
+      "kind": "card",
+      "refersTo": "card-group",
+      "description": "Hairline-bordered dark slate container grouping related macOS settings.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\">全局快捷键</div><div class=\"ds-card-row\"><div><div class=\"ds-row-t\">口语模式</div><div class=\"ds-row-d\">固定走「口语化」提示词</div></div></div></div>",
+      "css": ".ds-card { background: #222225; border: 1px solid rgba(255,255,255,0.07); border-radius: 13px; overflow: hidden; color: #F2F2F5; font-family: -apple-system, SF Pro Text, PingFang SC, sans-serif; } .ds-card-head { padding: 12px 18px 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.06); } .ds-card-row { padding: 14px 18px; } .ds-row-t { font-size: 13.5px; font-weight: 500; } .ds-row-d { font-size: 12px; color: #A6A6B0; margin-top: 3px; }"
+    },
+    {
+      "name": "Sidebar Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Linear icon + Chinese label sidebar tab with subtle graphite active pill.",
+      "html": "<button class=\"ds-nav ds-nav-active\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2.5\"/></svg><span>快捷翻译</span></button>",
+      "css": ".ds-nav { width: 190px; height: 38px; padding: 0 11px; border-radius: 10px; border: none; background: transparent; color: #A6A6B0; display: inline-flex; align-items: center; gap: 11px; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background 120ms ease, color 120ms ease; } .ds-nav:hover { background: rgba(255,255,255,0.05); color: #F2F2F5; } .ds-nav-active { background: #2E2E33; color: #F2F2F5; }"
+    },
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast cobalt action button for connection test and copy translation.",
+      "html": "<button class=\"ds-btn-primary\">复制译文</button>",
+      "css": ".ds-btn-primary { background: #2563EB; color: #FFFFFF; border: none; border-radius: 8px; padding: 7px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: opacity 120ms ease; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: 2px solid #82B1FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Non-Activating HUD Pill",
+      "kind": "custom",
+      "refersTo": "hud-pill",
+      "description": "Obsidian pill HUD showing live translation progress without stealing input focus.",
+      "html": "<div class=\"ds-hud\"><span class=\"ds-hud-bars\"><i></i><i></i><i></i><i></i><i></i></span><span>翻译中 · 口语</span></div>",
+      "css": ".ds-hud { background: rgba(13,13,16,0.94); color: #F2F2F5; border: 1px solid rgba(255,255,255,0.13); border-radius: 999px; padding: 8px 17px; display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 500; } .ds-hud-bars { display: inline-flex; gap: 2.5px; align-items: center; } .ds-hud-bars i { width: 2.5px; height: 9px; border-radius: 99px; background: #82B1FF; display: block; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Silent Keycap Desk",
+    "overview": "option1 is a calm, tactile macOS native utility whose entire daily workflow lives behind two keystrokes (⌥1 and ⌥2). Its visual language pairs a quiet two-step dark-graphite shell (with an equally disciplined light-mist pairing) against sharp 1px hairline seams, generous row spacing, and a single cobalt focus accent. Inspired by the structural clarity of Doubao Input Method for macOS, the interface replaces cramped menu-bar popovers with a breathable 4-tab split-pane settings window while keeping transient surfaces—the non-activating obsidian HUD pill and the read-only floating translation card—featherweight and zero-distraction.",
+    "keyCharacteristics": [
+      "Two-step tonal surface layering (sidebar #1B1B1E, canvas #131315, grouped cards #222225) defined by 1px hairline borders rather than heavy drop shadows.",
+      "Uniform linear SF Symbols paired with clear SF Pro / PingFang SC Chinese-English typography and monospaced hotkey/model readouts.",
+      "Single disciplined cobalt accent (#2563EB fill / #82B1FF dark-surface ink) reserved strictly for active focus, recording states, and primary actions.",
+      "Zero unsolicited hover popups or chrome clutter; status indicators (green ready, amber attention, red quit) appear only where they carry operational meaning."
+    ],
+    "rules": [
+      {
+        "name": "The Single Accent Rule",
+        "body": "Only one cobalt accent drives interactive focus and primary actions; status colors enter strictly for system state and never as decorative badges.",
+        "section": "colors"
+      },
+      {
+        "name": "The One-Elevation Rule",
+        "body": "Never stack drop shadows on top of hairline borders inside the main window; reserve window shadows strictly for floating panels over external apps.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use Option1Theme dynamic semantic tokens so Dark Mode, Light Mode, and System appearance switch instantaneously with WCAG AA contrast (>=4.5:1).",
+      "Do keep all translation triggers unified under the 2 global hotkeys (⌥1 / ⌥2) and verify AXEditable / attribute settability before ever sending Cmd+A or Cmd+V.",
+      "Do keep Option1Core 100% pure Foundation with zero AppKit, Carbon, or SwiftUI imports.",
+      "Do honor NSWorkspace.shared.accessibilityDisplayShouldReduceMotion in HUD and preview animations."
+    ],
+    "donts": [
+      "Don't add unsolicited mouse-selection hover toolbars or popups that interrupt reading or copying.",
+      "Don't introduce third-party SwiftPM dependencies or @State macros that break Xcode-free macOS CLT builds.",
+      "Don't render white text on bright neon green (#32D583) or low-contrast accents; always use statusGreenFill (#15803D) or accentFill (#2563EB/#1D4ED8) for white button labels.",
+      "Don't place destructive actions (退出 option1) adjacent to routine toggles; keep them in an isolated bottom card with outline treatment."
+    ]
+  }
+}
