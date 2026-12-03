@@ -81,7 +81,7 @@ jobs:
 
   publish-release:
     needs: build-and-test
-    if: github.event_name != 'pull_request'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     permissions:
       contents: write

@@ -16,6 +16,7 @@ All notable changes to `option1` (formerly `smart1`) are documented in this file
 - **Auto Chinese ↔ English translation (default)**: Automatically translates Chinese/mixed input to English and English input to Simplified Chinese, with a setting to lock English-only output.
 - **Standalone 4-tab macOS settings window**: Replaces the 340pt menu-bar popover with an `840×590` integrated traffic-light window (`快捷翻译`, `提示词`, `大模型`, `通用与外观`), wide per-slot shortcut recorder capsules with inline reset, live bottom status anchor, provider presets (`DeepSeek` / `OpenAI` / custom OpenAI-compatible), and Dark / Light / System appearance modes.
 - **Obsidian status HUD**: Non-activating pill HUD with bottom-center or near-cursor placement and Reduce Motion support.
+- **Unified visual identity**: Added the Cobalt Architectural Prism `AppIcon.icns` across Finder/Spotlight and the main window header, paired with a monochrome vector `⌥1` keycap menu-bar template icon.
 - **Design system & specs**: Added `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, and `docs/specs/SPEC-option1-redesign.md`.
 
 ### Security
