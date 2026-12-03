@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Smart1Core
+@testable import Option1Core
 
 @Suite("HotkeyBindingTests")
 struct HotkeyBindingTests {

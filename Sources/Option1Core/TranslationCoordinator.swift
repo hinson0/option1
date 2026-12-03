@@ -3,11 +3,49 @@ import Foundation
 public struct CapturedText: Equatable, Sendable {
     public let text: String
     public let fromSelection: Bool
+    public let isEditableTarget: Bool
 
-    public init(text: String, fromSelection: Bool) {
+    public init(text: String, fromSelection: Bool, isEditableTarget: Bool = true) {
         self.text = text
         self.fromSelection = fromSelection
+        self.isEditableTarget = isEditableTarget
     }
+}
+
+public struct TranslationCardPayload: Equatable, Sendable {
+    public let sourceText: String
+    public let translatedText: String
+    public let mode: TranslationMode
+    public let modeLabel: String
+    public let hotkeyDisplay: String
+    public let modelName: String
+    public let elapsedSeconds: TimeInterval
+    public let direction: TranslationDirection
+
+    public init(
+        sourceText: String,
+        translatedText: String,
+        mode: TranslationMode,
+        modeLabel: String,
+        hotkeyDisplay: String,
+        modelName: String,
+        elapsedSeconds: TimeInterval,
+        direction: TranslationDirection
+    ) {
+        self.sourceText = sourceText
+        self.translatedText = translatedText
+        self.mode = mode
+        self.modeLabel = modeLabel
+        self.hotkeyDisplay = hotkeyDisplay
+        self.modelName = modelName
+        self.elapsedSeconds = elapsedSeconds
+        self.direction = direction
+    }
+}
+
+public protocol ResultCardPresenting: Sendable {
+    func showResult(_ payload: TranslationCardPayload) async
+    func hide() async
 }
 
 public protocol ClipboardManaging: Sendable {
@@ -30,10 +68,13 @@ public protocol HUDPresenting: Sendable {
 }
 
 public actor TranslationCoordinator {
+    public static let maxInputCharacters = 30_000
+
     private let textInteractor: any TextInteracting
     private let clipboard: any ClipboardManaging
     private let translator: any Translator
     private let hud: any HUDPresenting
+    private let resultCard: (any ResultCardPresenting)?
 
     private var activeTask: Task<Void, Never>?
     private var activeRunID: UUID?
@@ -43,12 +84,14 @@ public actor TranslationCoordinator {
         textInteractor: any TextInteracting,
         clipboard: any ClipboardManaging,
         translator: any Translator,
-        hud: any HUDPresenting
+        hud: any HUDPresenting,
+        resultCard: (any ResultCardPresenting)? = nil
     ) {
         self.textInteractor = textInteractor
         self.clipboard = clipboard
         self.translator = translator
         self.hud = hud
+        self.resultCard = resultCard
     }
 
     public func trigger(
@@ -87,25 +130,33 @@ public actor TranslationCoordinator {
         config: AppConfig,
         environment: [String: String]
     ) async {
-        // 1. Pre-flight checks (no clipboard touched yet)
+        // 1. Pre-flight checks (restore any prior cancelled run's clipboard before aborting)
         guard await textInteractor.hasAccessibilityPermission() else {
             if isActive(runID) {
-                await hud.showError(Smart1Error.missingAccessibilityPermission.hudMessage)
+                await restoreClipboardIfNeeded()
+                await hud.showError(Option1Error.missingAccessibilityPermission.hudMessage)
             }
             return
         }
 
         guard !config.api.resolvedAPIKey(environment: environment).isEmpty else {
             if isActive(runID) {
-                await hud.showError(Smart1Error.missingAPIKey.hudMessage)
+                await restoreClipboardIfNeeded()
+                await hud.showError(Option1Error.missingAPIKey.hudMessage)
             }
             return
         }
 
         // 2. Focus guard + preserve pre-trigger clipboard (reuse saved snapshot across rapid re-triggers)
         let triggerPID = await textInteractor.frontmostApplicationPID()
+        guard isActive(runID), !Task.isCancelled else { return }
+
         if savedOriginalClipboard == nil {
-            savedOriginalClipboard = await clipboard.snapshot()
+            let snap = await clipboard.snapshot()
+            guard isActive(runID), !Task.isCancelled else { return }
+            if savedOriginalClipboard == nil {
+                savedOriginalClipboard = snap
+            }
         }
 
         // 3. Selection-first capture (falls back to whole input box)
@@ -113,26 +164,38 @@ public actor TranslationCoordinator {
               !captured.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             if isActive(runID) {
                 await restoreClipboardIfNeeded()
-                await hud.showError(Smart1Error.emptyInput.hudMessage)
+                await hud.showError(Option1Error.emptyInput.hudMessage)
             }
             return
         }
 
         guard isActive(runID), !Task.isCancelled else { return }
 
+        if captured.text.count > Self.maxInputCharacters {
+            await restoreClipboardIfNeeded()
+            await hud.showError("选中文本过长（超过 \(Self.maxInputCharacters) 字）")
+            return
+        }
+
         // 4. Show non-activating progress feedback and call translation API
         await hud.showTranslating(label: mode.hudLabel)
 
+        let startTime = Date()
         let translated: String
         do {
-            translated = try await translator.translate(captured.text, mode: mode, config: config.api)
+            translated = try await translator.translate(
+                captured.text,
+                mode: mode,
+                direction: config.translation.direction,
+                config: config.api
+            )
         } catch is CancellationError {
             if isActive(runID) {
                 await restoreClipboardIfNeeded()
                 await hud.hide()
             }
             return
-        } catch let error as Smart1Error {
+        } catch let error as Option1Error {
             if isActive(runID) {
                 await restoreClipboardIfNeeded()
                 await hud.showError(error.hudMessage)
@@ -141,24 +204,53 @@ public actor TranslationCoordinator {
         } catch {
             if isActive(runID) {
                 await restoreClipboardIfNeeded()
-                await hud.showError(Smart1Error.networkFailure(error.localizedDescription).hudMessage)
+                await hud.showError(Option1Error.networkFailure(error.localizedDescription).hudMessage)
             }
             return
         }
 
         guard isActive(runID), !Task.isCancelled else { return }
 
-        // 5. Verify user did not switch to a different app while waiting
-        let currentPID = await textInteractor.frontmostApplicationPID()
-        if let triggerPID, currentPID != triggerPID {
+        // 5. Read-only target: restore original clipboard immediately and present floating result card
+        if !captured.isEditableTarget, config.translation.showCardOnReadOnly, let resultCard {
             await restoreClipboardIfNeeded()
-            await hud.showError(Smart1Error.focusChanged.hudMessage)
+            let elapsed = Date().timeIntervalSince(startTime)
+            let trimmedModel = config.api.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            let hotkeyDisplay: String = switch mode {
+            case .colloquial: config.hotkeys.colloquial.displayString
+            case .persona: config.hotkeys.persona.displayString
+            }
+            let payload = TranslationCardPayload(
+                sourceText: captured.text,
+                translatedText: translated,
+                mode: mode,
+                modeLabel: mode.hudLabel,
+                hotkeyDisplay: hotkeyDisplay,
+                modelName: trimmedModel.isEmpty ? APIConfig.defaultModel : trimmedModel,
+                elapsedSeconds: elapsed,
+                direction: config.translation.direction
+            )
+            if isActive(runID) {
+                await hud.hide()
+                await resultCard.showResult(payload)
+            }
             return
         }
 
-        // 6. Write translation, paste in place, restore original clipboard, and hide HUD
+        // 6. Editable target: verify user did not switch to a different app while waiting
+        let currentPID = await textInteractor.frontmostApplicationPID()
+        guard isActive(runID), !Task.isCancelled else { return }
+        if let triggerPID, currentPID != triggerPID {
+            await restoreClipboardIfNeeded()
+            await hud.showError(Option1Error.focusChanged.hudMessage)
+            return
+        }
+
+        // 7. Write translation, paste in place, restore original clipboard, and hide HUD
         await clipboard.writeString(translated)
+        guard isActive(runID), !Task.isCancelled else { return }
         await textInteractor.pasteAndSettle()
+        guard isActive(runID), !Task.isCancelled else { return }
         await restoreClipboardIfNeeded()
         if isActive(runID) {
             await hud.hide()

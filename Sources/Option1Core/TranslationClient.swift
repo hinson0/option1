@@ -7,7 +7,15 @@ public protocol HTTPTransport: Sendable {
 public struct URLSessionTransport: HTTPTransport {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    public static func makeEphemeralSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }
+
+    public init(session: URLSession = URLSessionTransport.makeEphemeralSession()) {
         self.session = session
     }
 
@@ -17,7 +25,18 @@ public struct URLSessionTransport: HTTPTransport {
 }
 
 public protocol Translator: Sendable {
-    func translate(_ text: String, mode: TranslationMode, config: APIConfig) async throws -> String
+    func translate(
+        _ text: String,
+        mode: TranslationMode,
+        direction: TranslationDirection,
+        config: APIConfig
+    ) async throws -> String
+}
+
+public extension Translator {
+    func translate(_ text: String, mode: TranslationMode, config: APIConfig) async throws -> String {
+        try await translate(text, mode: mode, direction: .toEnglish, config: config)
+    }
 }
 
 public final class TranslationClient: Translator, Sendable {
@@ -37,22 +56,36 @@ public final class TranslationClient: Translator, Sendable {
 
     public static func endpointURL(from rawBaseURL: String) throws -> URL {
         let trimmed = rawBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !trimmed.isEmpty else {
-            throw Smart1Error.networkFailure("无效的 Base URL")
+        guard !trimmed.isEmpty,
+              var components = URLComponents(string: trimmed),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased(),
+              !host.isEmpty,
+              components.user == nil,
+              components.password == nil else {
+            throw Option1Error.networkFailure("无效的 Base URL")
         }
 
-        let finalString: String
-        if trimmed.hasSuffix("/chat/completions") {
-            finalString = trimmed
-        } else if trimmed.hasSuffix("/v1") {
-            finalString = "\(trimmed)/chat/completions"
+        let isLoopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        guard scheme == "https" || (scheme == "http" && isLoopback) else {
+            throw Option1Error.networkFailure("Base URL 仅支持 HTTPS（本地地址允许 HTTP）")
+        }
+
+        let cleanPath = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if cleanPath.hasSuffix("chat/completions") {
+            components.path = "/" + cleanPath
+        } else if cleanPath.hasSuffix("v1") {
+            components.path = "/" + cleanPath + "/chat/completions"
+        } else if cleanPath.isEmpty {
+            components.path = "/v1/chat/completions"
         } else {
-            finalString = "\(trimmed)/v1/chat/completions"
+            components.path = "/\(cleanPath)/v1/chat/completions"
         }
+        components.query = nil
+        components.fragment = nil
 
-        guard let url = URL(string: finalString), url.scheme != nil, url.host != nil else {
-            throw Smart1Error.networkFailure("无效的 Base URL")
+        guard let url = components.url else {
+            throw Option1Error.networkFailure("无效的 Base URL")
         }
         return url
     }
@@ -75,11 +108,16 @@ public final class TranslationClient: Translator, Sendable {
         return result
     }
 
-    public func translate(_ text: String, mode: TranslationMode, config: APIConfig) async throws -> String {
+    public func translate(
+        _ text: String,
+        mode: TranslationMode,
+        direction: TranslationDirection = .toEnglish,
+        config: APIConfig
+    ) async throws -> String {
         let env = environment ?? ProcessInfo.processInfo.environment
         let apiKey = config.resolvedAPIKey(environment: env)
         guard !apiKey.isEmpty else {
-            throw Smart1Error.missingAPIKey
+            throw Option1Error.missingAPIKey
         }
 
         let url = try Self.endpointURL(from: config.baseURL)
@@ -99,7 +137,7 @@ public final class TranslationClient: Translator, Sendable {
 
         let payload = ChatCompletionRequest(
             model: effectiveModel,
-            messages: PromptBuilder.buildMessages(for: text, mode: mode),
+            messages: PromptBuilder.buildMessages(for: text, mode: mode, direction: direction),
             temperature: temperature,
             stream: false
         )
@@ -114,39 +152,40 @@ public final class TranslationClient: Translator, Sendable {
         } catch let urlError as URLError where urlError.code == .cancelled {
             throw CancellationError()
         } catch {
-            throw Smart1Error.networkFailure(error.localizedDescription)
+            throw Option1Error.networkFailure(error.localizedDescription)
         }
 
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw Smart1Error.invalidResponse
+            throw Option1Error.invalidResponse
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
             let message = Self.extractErrorMessage(from: data) ?? HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode)
-            throw Smart1Error.apiError(statusCode: httpResponse.statusCode, message: message)
+            throw Option1Error.apiError(statusCode: httpResponse.statusCode, message: message)
         }
 
         guard let decoded = try? JSONDecoder().decode(ChatCompletionResponse.self, from: data),
               let content = decoded.choices.first?.message.content else {
-            throw Smart1Error.invalidResponse
+            throw Option1Error.invalidResponse
         }
 
         let cleaned = Self.cleanTranslationOutput(content, originalInput: text)
         guard !cleaned.isEmpty else {
-            throw Smart1Error.invalidResponse
+            throw Option1Error.invalidResponse
         }
         return cleaned
     }
 
     private static func extractErrorMessage(from data: Data) -> String? {
+        let limit = 512
         if let decoded = try? JSONDecoder().decode(APIErrorEnvelope.self, from: data),
            let message = decoded.error?.message,
            !message.isEmpty {
-            return message
+            return String(message.prefix(limit))
         }
         if let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !text.isEmpty {
-            return text
+            return String(text.prefix(limit))
         }
         return nil
     }

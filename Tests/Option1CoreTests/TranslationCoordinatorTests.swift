@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Smart1Core
+@testable import Option1Core
 
 private actor FakeClipboard: ClipboardManaging {
     var currentValue: String = "ORIGINAL_USER_CLIPBOARD"
@@ -73,16 +73,34 @@ private actor FakeHUD: HUDPresenting {
     }
 }
 
+private actor FakeResultCard: ResultCardPresenting {
+    var shownPayloads: [TranslationCardPayload] = []
+    var hideCount: Int = 0
+
+    func showResult(_ payload: TranslationCardPayload) async {
+        shownPayloads.append(payload)
+    }
+
+    func hide() async {
+        hideCount += 1
+    }
+}
+
 private actor FakeTranslator: Translator {
-    var calls: [(text: String, mode: TranslationMode)] = []
+    var calls: [(text: String, mode: TranslationMode, direction: TranslationDirection)] = []
     var handler: @Sendable (String, TranslationMode) async throws -> String
 
     init(handler: @escaping @Sendable (String, TranslationMode) async throws -> String) {
         self.handler = handler
     }
 
-    func translate(_ text: String, mode: TranslationMode, config: APIConfig) async throws -> String {
-        calls.append((text, mode))
+    func translate(
+        _ text: String,
+        mode: TranslationMode,
+        direction: TranslationDirection,
+        config: APIConfig
+    ) async throws -> String {
+        calls.append((text, mode, direction))
         return try await handler(text, mode)
     }
 }
@@ -170,7 +188,7 @@ struct TranslationCoordinatorTests {
         #expect(await interactor.pasteCount == 0)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.error(Smart1Error.emptyInput.hudMessage)])
+        #expect(await hud.events == [.error(Option1Error.emptyInput.hudMessage)])
     }
 
     @Test("Skips pasting and restores clipboard when frontmost app changes mid-translation")
@@ -196,7 +214,7 @@ struct TranslationCoordinatorTests {
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.translating("口语"), .error(Smart1Error.focusChanged.hudMessage)])
+        #expect(await hud.events == [.translating("口语"), .error(Option1Error.focusChanged.hudMessage)])
     }
 
     @Test("Leaves user input intact, restores clipboard, and shows HUD error on API failure")
@@ -205,7 +223,7 @@ struct TranslationCoordinatorTests {
         let interactor = FakeTextInteractor()
         let hud = FakeHUD()
         let translator = FakeTranslator { _, _ in
-            throw Smart1Error.apiError(statusCode: 429, message: "Rate limited")
+            throw Option1Error.apiError(statusCode: 429, message: "Rate limited")
         }
 
         let coordinator = TranslationCoordinator(
@@ -254,6 +272,143 @@ struct TranslationCoordinatorTests {
 
         #expect(await clipboard.writtenStrings == ["LATEST_RESULT"])
         #expect(await interactor.pasteCount == 1)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+    }
+
+    @Test("Read-only selection shows floating result card without pasting or polluting clipboard")
+    func readOnlySelectionShowsResultCard() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { _, _ in
+            "这个方案把配置和状态解耦得很干净。"
+        }
+        await interactor.setCaptured(
+            CapturedText(text: "This cleanly decouples config from state.", fromSelection: true, isEditableTarget: false)
+        )
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        var cfg = testConfig()
+        cfg.translation = TranslationBehaviorConfig(direction: .auto, showCardOnReadOnly: true)
+        await coordinator.triggerAndWait(mode: .colloquial(), config: cfg, environment: [:])
+
+        #expect(await interactor.pasteCount == 0)
+        #expect(await clipboard.writtenStrings.isEmpty)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.restoreCount == 1)
+        #expect(await hud.events == [.translating("口语"), .hidden])
+
+        let payloads = await card.shownPayloads
+        #expect(payloads.count == 1)
+        #expect(payloads.first?.sourceText == "This cleanly decouples config from state.")
+        #expect(payloads.first?.translatedText == "这个方案把配置和状态解耦得很干净。")
+        #expect(payloads.first?.modeLabel == "口语")
+        #expect(payloads.first?.hotkeyDisplay == "⌥1")
+        #expect(await translator.calls.first?.direction == .auto)
+    }
+
+    @Test("Read-only rapid re-trigger cancels stale request and presents only latest floating card")
+    func readOnlyRapidRetriggerCancelsStaleCard() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let gate = AsyncGate()
+
+        await interactor.setCaptured(
+            CapturedText(text: "Hello world", fromSelection: true, isEditableTarget: false)
+        )
+
+        let translator = FakeTranslator { _, mode in
+            if case .colloquial = mode {
+                await gate.signalStarted()
+                try await Task.sleep(for: .seconds(5))
+                return "STALE_CARD"
+            }
+            return "LATEST_CARD"
+        }
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        await coordinator.trigger(mode: .colloquial(), config: testConfig(), environment: [:])
+        await gate.waitUntilStarted()
+
+        let csMode = TranslationMode.persona(label: "计算机", instruction: PersonaPreset.computerScience.instruction)
+        await coordinator.triggerAndWait(mode: csMode, config: testConfig(), environment: [:])
+
+        let payloads = await card.shownPayloads
+        #expect(payloads.count == 1)
+        #expect(payloads.first?.translatedText == "LATEST_CARD")
+        #expect(payloads.first?.hotkeyDisplay == "⌥2")
+        #expect(await interactor.pasteCount == 0)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+    }
+
+    @Test("Read-only empty capture aborts with error and never opens an empty card")
+    func readOnlyEmptyAbortsWithoutCard() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { _, _ in "Should not run" }
+        await interactor.setCaptured(nil)
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:])
+
+        #expect(await card.shownPayloads.isEmpty)
+        #expect(await translator.calls.isEmpty)
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await hud.events == [.error(Option1Error.emptyInput.hudMessage)])
+    }
+
+    @Test("Read-only target falls back to paste when showCardOnReadOnly is disabled")
+    func readOnlyDisabledCardFallsBackToPaste() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { _, _ in "Pasted anyway" }
+        await interactor.setCaptured(
+            CapturedText(text: "你好", fromSelection: true, isEditableTarget: false)
+        )
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        var cfg = testConfig()
+        cfg.translation.showCardOnReadOnly = false
+        await coordinator.triggerAndWait(mode: .colloquial(), config: cfg, environment: [:])
+
+        #expect(await card.shownPayloads.isEmpty)
+        #expect(await interactor.pasteCount == 1)
+        #expect(await clipboard.writtenStrings == ["Pasted anyway"])
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
     }
 }

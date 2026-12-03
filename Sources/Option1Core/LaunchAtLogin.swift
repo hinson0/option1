@@ -2,6 +2,7 @@ import Foundation
 
 public final class LaunchAtLoginManager: Sendable {
     public let label: String
+    public let legacyLabels: [String]
     public let launchAgentsDirectory: URL
 
     public static var defaultLaunchAgentsDirectory: URL {
@@ -11,10 +12,12 @@ public final class LaunchAtLoginManager: Sendable {
     }
 
     public init(
-        label: String = "com.smart1.app",
+        label: String = "com.option1.app",
+        legacyLabels: [String] = ["com.smart1.app"],
         launchAgentsDirectory: URL = LaunchAtLoginManager.defaultLaunchAgentsDirectory
     ) {
         self.label = label
+        self.legacyLabels = legacyLabels
         self.launchAgentsDirectory = launchAgentsDirectory
     }
 
@@ -51,6 +54,12 @@ public final class LaunchAtLoginManager: Sendable {
             try Data(xml.utf8).write(to: plistURL, options: [.atomic])
         } else if fm.fileExists(atPath: plistURL.path) {
             try fm.removeItem(at: plistURL)
+        }
+        for legacy in legacyLabels where legacy != label {
+            let legacyURL = launchAgentsDirectory.appendingPathComponent("\(legacy).plist", isDirectory: false)
+            if fm.fileExists(atPath: legacyURL.path) {
+                try? fm.removeItem(at: legacyURL)
+            }
         }
     }
 }

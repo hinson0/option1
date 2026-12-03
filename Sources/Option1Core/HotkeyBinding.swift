@@ -12,7 +12,7 @@ public struct HotkeyModifiers: OptionSet, Codable, Hashable, Sendable {
     public static let control = HotkeyModifiers(rawValue: 1 << 2)
     public static let shift   = HotkeyModifiers(rawValue: 1 << 3)
 
-    /// Carbon HIToolbox modifier bitmask (avoids importing Carbon in Smart1Core).
+    /// Carbon HIToolbox modifier bitmask (avoids importing Carbon in Option1Core).
     public var carbonFlags: UInt32 {
         var flags: UInt32 = 0
         if contains(.command) { flags |= 1 << 8 }   // cmdKey

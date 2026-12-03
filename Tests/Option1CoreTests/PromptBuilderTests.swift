@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Smart1Core
+@testable import Option1Core
 
 @Suite("PromptBuilderTests")
 struct PromptBuilderTests {
@@ -51,5 +51,28 @@ struct PromptBuilderTests {
             mode: .persona(label: "自定义", instruction: "   \n  ")
         )
         #expect(blankMessages[0].content.contains("口语"))
+    }
+
+    @Test("Auto direction instructs bilingual Chinese-to-English and English-to-Simplified-Chinese translation")
+    func autoDirectionBilingualPrompt() {
+        let messages = PromptBuilder.buildMessages(
+            for: "This cleanly decouples config from state.",
+            mode: .colloquial(),
+            direction: .auto
+        )
+        #expect(messages[0].content.localizedCaseInsensitiveContains("Simplified Chinese"))
+        #expect(messages[0].content.localizedCaseInsensitiveContains("English"))
+        #expect(messages[0].content.localizedCaseInsensitiveContains("ONLY"))
+    }
+
+    @Test("To-English direction keeps strict English-only output rules")
+    func toEnglishDirectionPrompt() {
+        let messages = PromptBuilder.buildMessages(
+            for: "Hello there",
+            mode: .colloquial(),
+            direction: .toEnglish
+        )
+        #expect(messages[0].content.localizedCaseInsensitiveContains("ONLY the final English translation"))
+        #expect(!messages[0].content.localizedCaseInsensitiveContains("Simplified Chinese"))
     }
 }

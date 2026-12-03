@@ -1,8 +1,8 @@
 import Testing
-@testable import Smart1Core
+@testable import Option1Core
 
-@Suite("Smart1TypesTests")
-struct Smart1TypesTests {
+@Suite("Option1TypesTests")
+struct Option1TypesTests {
     @Test("All 5 built-in persona presets expose Chinese display names and English instructions")
     func personaPresetsComplete() {
         let names = PersonaPreset.allCases.map(\.displayName)
@@ -12,9 +12,9 @@ struct Smart1TypesTests {
         }
     }
 
-    @Test("All Smart1Error variants produce non-empty Chinese HUD messages")
+    @Test("All Option1Error variants produce non-empty Chinese HUD messages")
     func errorHudMessagesNonEmpty() {
-        let samples: [Smart1Error] = [
+        let samples: [Option1Error] = [
             .missingAPIKey,
             .missingAccessibilityPermission,
             .emptyInput,

@@ -55,7 +55,7 @@ public enum PersonaPreset: String, CaseIterable, Codable, Identifiable, Equatabl
     }
 }
 
-public enum Smart1Error: Error, Equatable, Sendable {
+public enum Option1Error: Error, Equatable, Sendable {
     case missingAPIKey
     case missingAccessibilityPermission
     case emptyInput

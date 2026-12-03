@@ -20,6 +20,15 @@ public struct APIConfig: Codable, Equatable, Sendable {
 
     public static let `default` = APIConfig()
 
+    public var isOfficialDeepSeekEndpoint: Bool {
+        guard let url = URL(string: baseURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased() else {
+            return false
+        }
+        return host == "api.deepseek.com" || host == "deepseek.com" || host.hasSuffix(".deepseek.com")
+    }
+
     public func resolvedAPIKey(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> String {
@@ -27,11 +36,14 @@ public struct APIConfig: Codable, Equatable, Sendable {
         if !stored.isEmpty {
             return stored
         }
+        guard isOfficialDeepSeekEndpoint else {
+            return ""
+        }
         return (environment["DEEPSEEK_API_KEY"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
-public enum ActivePersonaSelection: Codable, Equatable, Sendable {
+public enum ActivePersonaSelection: Codable, Equatable, Hashable, Sendable {
     case preset(PersonaPreset)
     case custom
 
@@ -183,19 +195,140 @@ public struct PersonaConfig: Codable, Equatable, Sendable {
     }
 }
 
+public enum TranslationDirection: String, CaseIterable, Codable, Identifiable, Equatable, Sendable {
+    case auto
+    case toEnglish
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .auto: "自动中英互译"
+        case .toEnglish: "固定译为英文"
+        }
+    }
+}
+
+public struct TranslationBehaviorConfig: Codable, Equatable, Sendable {
+    public var direction: TranslationDirection
+    public var showCardOnReadOnly: Bool
+
+    public init(
+        direction: TranslationDirection = .auto,
+        showCardOnReadOnly: Bool = true
+    ) {
+        self.direction = direction
+        self.showCardOnReadOnly = showCardOnReadOnly
+    }
+
+    public static let `default` = TranslationBehaviorConfig()
+
+    private enum CodingKeys: String, CodingKey {
+        case direction
+        case showCardOnReadOnly
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.direction = (try? container.decode(TranslationDirection.self, forKey: .direction)) ?? .auto
+        self.showCardOnReadOnly = (try? container.decode(Bool.self, forKey: .showCardOnReadOnly)) ?? true
+    }
+}
+
+public enum AppAppearance: String, CaseIterable, Codable, Identifiable, Equatable, Sendable {
+    case dark
+    case light
+    case system
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .dark: "深色"
+        case .light: "浅色"
+        case .system: "跟随系统"
+        }
+    }
+}
+
+public enum MenuBarClickAction: String, CaseIterable, Codable, Identifiable, Equatable, Sendable {
+    case openMainWindow
+    case showQuickMenu
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .openMainWindow: "打开主窗口"
+        case .showQuickMenu: "轻量快捷菜单"
+        }
+    }
+}
+
+public enum HUDPosition: String, CaseIterable, Codable, Identifiable, Equatable, Sendable {
+    case bottomCenter
+    case nearCursor
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .bottomCenter: "屏幕底部居中"
+        case .nearCursor: "跟随当前光标"
+        }
+    }
+}
+
+public struct UIConfig: Codable, Equatable, Sendable {
+    public var appearance: AppAppearance
+    public var menuBarClickAction: MenuBarClickAction
+    public var hudPosition: HUDPosition
+
+    public init(
+        appearance: AppAppearance = .dark,
+        menuBarClickAction: MenuBarClickAction = .openMainWindow,
+        hudPosition: HUDPosition = .bottomCenter
+    ) {
+        self.appearance = appearance
+        self.menuBarClickAction = menuBarClickAction
+        self.hudPosition = hudPosition
+    }
+
+    public static let `default` = UIConfig()
+
+    private enum CodingKeys: String, CodingKey {
+        case appearance
+        case menuBarClickAction
+        case hudPosition
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.appearance = (try? container.decode(AppAppearance.self, forKey: .appearance)) ?? .dark
+        self.menuBarClickAction = (try? container.decode(MenuBarClickAction.self, forKey: .menuBarClickAction)) ?? .openMainWindow
+        self.hudPosition = (try? container.decode(HUDPosition.self, forKey: .hudPosition)) ?? .bottomCenter
+    }
+}
+
 public struct AppConfig: Codable, Equatable, Sendable {
     public var api: APIConfig
     public var persona: PersonaConfig
     public var hotkeys: HotkeyConfig
+    public var translation: TranslationBehaviorConfig
+    public var ui: UIConfig
 
     public init(
         api: APIConfig = .default,
         persona: PersonaConfig = .default,
-        hotkeys: HotkeyConfig = .default
+        hotkeys: HotkeyConfig = .default,
+        translation: TranslationBehaviorConfig = .default,
+        ui: UIConfig = .default
     ) {
         self.api = api
         self.persona = persona
         self.hotkeys = hotkeys
+        self.translation = translation
+        self.ui = ui
     }
 
     public static let `default` = AppConfig()
@@ -204,6 +337,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
         case api
         case persona
         case hotkeys
+        case translation
+        case ui
     }
 
     public init(from decoder: Decoder) throws {
@@ -211,28 +346,61 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.api = (try? container.decode(APIConfig.self, forKey: .api)) ?? .default
         self.persona = (try? container.decode(PersonaConfig.self, forKey: .persona)) ?? .default
         self.hotkeys = (try? container.decode(HotkeyConfig.self, forKey: .hotkeys)) ?? .default
+        self.translation = (try? container.decode(TranslationBehaviorConfig.self, forKey: .translation)) ?? .default
+        self.ui = (try? container.decode(UIConfig.self, forKey: .ui)) ?? .default
     }
 }
 
 public final class ConfigStore: Sendable {
     public let fileURL: URL
+    public let legacyFileURL: URL?
 
     public static var defaultFileURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".option1", isDirectory: true)
+            .appendingPathComponent("config.json", isDirectory: false)
+    }
+
+    public static var legacySmart1FileURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".smart1", isDirectory: true)
             .appendingPathComponent("config.json", isDirectory: false)
     }
 
-    public init(fileURL: URL = ConfigStore.defaultFileURL) {
+    public init(
+        fileURL: URL = ConfigStore.defaultFileURL,
+        legacyFileURL: URL? = nil
+    ) {
         self.fileURL = fileURL
+        if let legacyFileURL {
+            self.legacyFileURL = legacyFileURL
+        } else if fileURL == ConfigStore.defaultFileURL {
+            self.legacyFileURL = ConfigStore.legacySmart1FileURL
+        } else {
+            self.legacyFileURL = nil
+        }
     }
 
     public func load() -> AppConfig {
-        guard let data = try? Data(contentsOf: fileURL) else {
-            return .default
-        }
+        let fm = FileManager.default
         let decoder = JSONDecoder()
-        return (try? decoder.decode(AppConfig.self, from: data)) ?? .default
+
+        if fm.fileExists(atPath: fileURL.path) {
+            guard let data = try? Data(contentsOf: fileURL),
+                  let decoded = try? decoder.decode(AppConfig.self, from: data) else {
+                return .default
+            }
+            return decoded
+        }
+
+        if let legacyFileURL,
+           let legacyData = try? Data(contentsOf: legacyFileURL),
+           let migrated = try? decoder.decode(AppConfig.self, from: legacyData) {
+            try? save(migrated)
+            return migrated
+        }
+
+        return .default
     }
 
     public func save(_ config: AppConfig) throws {

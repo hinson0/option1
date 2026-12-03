@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Smart1Core
+@testable import Option1Core
 
 private final class StubHTTPTransport: HTTPTransport, @unchecked Sendable {
     var capturedRequest: URLRequest?
@@ -24,6 +24,21 @@ struct TranslationClientTests {
         #expect(try TranslationClient.endpointURL(from: "https://api.deepseek.com/v1").absoluteString == "https://api.deepseek.com/v1/chat/completions")
         #expect(try TranslationClient.endpointURL(from: "https://api.deepseek.com/v1/").absoluteString == "https://api.deepseek.com/v1/chat/completions")
         #expect(try TranslationClient.endpointURL(from: "https://api.deepseek.com/v1/chat/completions").absoluteString == "https://api.deepseek.com/v1/chat/completions")
+        #expect(try TranslationClient.endpointURL(from: "http://localhost:11434/v1").absoluteString == "http://localhost:11434/v1/chat/completions")
+        #expect(try TranslationClient.endpointURL(from: "http://127.0.0.1:8080").absoluteString == "http://127.0.0.1:8080/v1/chat/completions")
+    }
+
+    @Test("Endpoint URL rejects non-HTTP schemes, remote cleartext HTTP, and embedded credentials")
+    func endpointURLRejectsUnsafeSchemes() {
+        #expect(throws: Option1Error.self) {
+            _ = try TranslationClient.endpointURL(from: "file://localhost/etc/passwd")
+        }
+        #expect(throws: Option1Error.self) {
+            _ = try TranslationClient.endpointURL(from: "http://api.deepseek.com/v1")
+        }
+        #expect(throws: Option1Error.self) {
+            _ = try TranslationClient.endpointURL(from: "https://user:pass@api.deepseek.com/v1")
+        }
     }
 
     @Test("Sends OpenAI-compatible payload with Bearer auth and cleans accidental outer quotes")
@@ -85,12 +100,12 @@ struct TranslationClientTests {
         let client = TranslationClient(transport: transport, environment: [:])
         let config = APIConfig(apiKey: "", baseURL: APIConfig.defaultBaseURL, model: APIConfig.defaultModel)
 
-        await #expect(throws: Smart1Error.missingAPIKey) {
+        await #expect(throws: Option1Error.missingAPIKey) {
             _ = try await client.translate("你好", mode: .colloquial(), config: config)
         }
     }
 
-    @Test("Maps HTTP 401/429/500 and network timeout to typed Smart1Error")
+    @Test("Maps HTTP 401/429/500 and network timeout to typed Option1Error")
     func errorMapping() async {
         let unauthorizedTransport = StubHTTPTransport { request in
             let body = Data(#"{"error":{"message":"Invalid API key"}}"#.utf8)
@@ -100,7 +115,7 @@ struct TranslationClientTests {
         let client401 = TranslationClient(transport: unauthorizedTransport, environment: [:])
         let config = APIConfig(apiKey: "sk-bad", baseURL: APIConfig.defaultBaseURL, model: APIConfig.defaultModel)
 
-        await #expect(throws: Smart1Error.apiError(statusCode: 401, message: "Invalid API key")) {
+        await #expect(throws: Option1Error.apiError(statusCode: 401, message: "Invalid API key")) {
             _ = try await client401.translate("你好", mode: .colloquial(), config: config)
         }
 
@@ -111,14 +126,14 @@ struct TranslationClientTests {
         do {
             _ = try await clientTimeout.translate("你好", mode: .colloquial(), config: config)
             Issue.record("Expected networkFailure error")
-        } catch let error as Smart1Error {
+        } catch let error as Option1Error {
             if case .networkFailure = error {
                 // expected
             } else {
-                Issue.record("Unexpected Smart1Error: \(error)")
+                Issue.record("Unexpected Option1Error: \(error)")
             }
         } catch {
-            Issue.record("Unexpected non-Smart1Error: \(error)")
+            Issue.record("Unexpected non-Option1Error: \(error)")
         }
     }
 }
