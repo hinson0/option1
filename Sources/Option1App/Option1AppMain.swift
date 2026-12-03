@@ -216,10 +216,49 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusIcon(isTranslating: Bool) {
         guard let button = statusItem?.button else { return }
-        let symbolName = isTranslating ? "ellipsis.bubble.fill" : "character.bubble"
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "option1")
-        image?.isTemplate = true
+        let image = Self.makeStatusBarIcon(isTranslating: isTranslating)
         button.image = image
         button.toolTip = isTranslating ? "option1（翻译中…）" : "option1"
+    }
+
+    private static func makeStatusBarIcon(isTranslating: Bool) -> NSImage {
+        let size = NSSize(width: 24, height: 18)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let boxRect = rect.insetBy(dx: 1.0, dy: 1.5)
+            let path = NSBezierPath(roundedRect: boxRect, xRadius: 4.5, yRadius: 4.5)
+
+            let font = NSFont.monospacedSystemFont(ofSize: 10.5, weight: .bold)
+            let glyphAttrs: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: NSColor.black,
+                .kern: -0.4
+            ]
+            let glyph = NSAttributedString(string: "⌥1", attributes: glyphAttrs)
+            let glyphSize = glyph.size()
+            let glyphOrigin = NSPoint(
+                x: boxRect.midX - glyphSize.width / 2.0,
+                y: boxRect.midY - glyphSize.height / 2.0 + 0.3
+            )
+
+            if isTranslating {
+                NSColor.black.setFill()
+                path.fill()
+                if let ctx = NSGraphicsContext.current?.cgContext {
+                    ctx.saveGState()
+                    ctx.setBlendMode(.clear)
+                    glyph.draw(at: glyphOrigin)
+                    ctx.restoreGState()
+                }
+            } else {
+                path.lineWidth = 1.35
+                NSColor.black.setStroke()
+                path.stroke()
+                glyph.draw(at: glyphOrigin)
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "option1"
+        return image
     }
 }

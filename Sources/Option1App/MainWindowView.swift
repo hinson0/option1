@@ -26,23 +26,11 @@ struct MainWindowView: View {
 
             // Brand header
             HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(red: 0.176, green: 0.369, blue: 0.965), Color(red: 0.106, green: 0.231, blue: 0.722)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    Text("⌥1")
-                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.white)
-                }
-                .frame(width: 32, height: 32)
+                brandIconView
+                    .frame(width: 34, height: 34)
 
                 Text("option1")
-                    .font(.system(size: 15.5, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Option1Theme.textPrimary)
             }
             .padding(.horizontal, 8)
@@ -177,6 +165,36 @@ struct MainWindowView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Option1Theme.mainBackground)
+    }
+
+    private var brandIconView: some View {
+        Group {
+            if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+               let nsImage = NSImage(contentsOf: iconURL) {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.114, green: 0.306, blue: 0.847),
+                                    Color(red: 0.043, green: 0.098, blue: 0.259)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    Text("⌥1")
+                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                        .tracking(-0.4)
+                        .foregroundStyle(Color.white)
+                }
+            }
+        }
     }
 
     private var statusHealthy: Bool {
