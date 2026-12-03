@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 ### 方式一：直接下载预编译安装包（推荐）
 
-前往 [GitHub Releases](https://github.com/hinson0/smart1/releases/latest) 下载最新的 Universal 版 `.dmg` 或 `.zip`，将 `option1.app` 拖入「应用程序」；由于采用 ad-hoc 自签名，首次打开若被 macOS 拦截可执行一次：
+前往 [GitHub Releases](https://github.com/hinson0/option1/releases/latest) 下载最新的 Universal 版 `.dmg` 或 `.zip`，将 `option1.app` 拖入「应用程序」；由于采用 ad-hoc 自签名，首次打开若被 macOS 拦截可执行一次：
 
 ```bash
 xattr -cr /Applications/option1.app

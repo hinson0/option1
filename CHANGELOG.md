@@ -2,6 +2,22 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.1.0] - 2026-12-03
+
+### Added
+- **Quiet in-app auto-update via GitHub Releases (`hinson0/option1`)**:
+  - Periodically checks `hinson0/option1` latest official GitHub Releases in the background (with 24-hour throttling and a toggle in **General & Appearance**) without popping up interrupting windows or notifications.
+  - Surfaces subtle update indicators in the **General & Appearance** sidebar tab, menu-bar quick menu, and a new **Software Update** card with release notes preview and manual **Check for Updates**.
+  - One-click **Update & Restart** downloads the Universal `.zip`, verifies its digest against `SHA256SUMS.txt` via native `CryptoKit`, validates bundle identity (`com.option1.app`), clears quarantine attributes, and atomically swaps & relaunches the app with automatic rollback on failure.
+  - Safeguards read-only/AppTranslocation/dev runs by never touching the current app and providing a fallback link to GitHub Releases.
+- **Standard `⌘W` window close shortcut**: Pressing `⌘W` while the main settings window is focused hides the window cleanly without quitting the background menu-bar agent.
+
+### Fixed
+- **Support `⌘Q` to quit when active**: Added standard macOS App and File menus to `NSApp.mainMenu` so pressing `⌘Q` while `option1` (settings window or floating result card) is active cleanly terminates the app and unregisters global hotkeys, while preserving all `Edit` shortcuts and shortcut-recording interception.
+
+### Changed
+- **Renamed GitHub repository to `hinson0/option1`**: Updated release links in `README.md`, `README.zh-CN.md`, and the in-app updater endpoint.
+
 ## [2.0.0] - 2026-12-03
 
 ### Breaking Changes

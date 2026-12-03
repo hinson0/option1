@@ -35,7 +35,7 @@ https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 ### Option A: Download Prebuilt App (Recommended)
 
-Download the latest universal macOS `.dmg` or `.zip` from [GitHub Releases](https://github.com/hinson0/smart1/releases/latest), drag `option1.app` into `/Applications`, and if macOS Gatekeeper blocks first launch (ad-hoc signed), run:
+Download the latest universal macOS `.dmg` or `.zip` from [GitHub Releases](https://github.com/hinson0/option1/releases/latest), drag `option1.app` into `/Applications`, and if macOS Gatekeeper blocks first launch (ad-hoc signed), run:
 
 ```bash
 xattr -cr /Applications/option1.app
