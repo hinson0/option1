@@ -96,6 +96,9 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
         if !viewModel.accessibilityTrusted || !viewModel.hasEffectiveAPIKey {
             mainWindowController.showAndActivate()
         }
+
+        // Silent background update monitoring (never interrupts typing with popups)
+        viewModel.startUpdateMonitoring()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -124,6 +127,16 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
         let openItem = NSMenuItem(title: "打开 option1 设置…", action: #selector(openMainWindowAction), keyEquivalent: ",")
         openItem.target = self
         menu.addItem(openItem)
+
+        if let release = viewModel.availableUpdateRelease {
+            let updateItem = NSMenuItem(
+                title: "发现新版本 \(release.version.displayString)…",
+                action: #selector(openUpdatesAction),
+                keyEquivalent: ""
+            )
+            updateItem.target = self
+            menu.addItem(updateItem)
+        }
 
         menu.addItem(.separator())
 
@@ -157,6 +170,10 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openMainWindowAction() {
         mainWindowController.showAndActivate()
+    }
+
+    @objc private func openUpdatesAction() {
+        mainWindowController.showAndActivate(tab: .general)
     }
 
     @objc private func selectPresetFromMenu(_ sender: NSMenuItem) {

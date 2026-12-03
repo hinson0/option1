@@ -116,6 +116,13 @@ struct MainWindowView: View {
                     .foregroundStyle(isActive ? Option1Theme.textPrimary : Option1Theme.textSecondary)
 
                 Spacer()
+
+                if tab == .general && viewModel.hasAvailableUpdate {
+                    Circle()
+                        .fill(Option1Theme.accentText)
+                        .frame(width: 7, height: 7)
+                        .accessibilityLabel("有可用新版本")
+                }
             }
             .padding(.horizontal, 11)
             .frame(height: 38)

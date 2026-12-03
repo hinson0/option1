@@ -94,6 +94,7 @@ final class Option1ViewModel: ObservableObject {
     @Published var hotkeyError: String?
     @Published var generalError: String?
     @Published var connectionStatus: ConnectionStatus = .idle
+    @Published var updateStatus: AppUpdateStatus = .idle
 
     var onConfigApplied: ((AppConfig) -> Void)?
 
@@ -102,6 +103,14 @@ final class Option1ViewModel: ObservableObject {
     private let launchAtLoginManager: LaunchAtLoginManager
     private let translationClient: TranslationClient
     private let onQuit: @MainActor () -> Void
+    private lazy var appUpdater = AppUpdater(
+        onStatusChange: { [weak self] newStatus in
+            self?.updateStatus = newStatus
+        },
+        onRequestTerminate: { [weak self] in
+            self?.onQuit()
+        }
+    )
     private var keyMonitor: Any?
     private var connectionTestTask: Task<Void, Never>?
     private var previewDemoTask: Task<Void, Never>?
@@ -153,6 +162,60 @@ final class Option1ViewModel: ObservableObject {
         case .preset(let preset): preset.displayName
         case .custom: "自定义"
         }
+    }
+
+    var currentVersionDisplay: String {
+        appUpdater.currentVersionDisplay
+    }
+
+    var availableUpdateRelease: AppReleaseInfo? {
+        updateStatus.availableRelease
+    }
+
+    var hasAvailableUpdate: Bool {
+        availableUpdateRelease != nil
+    }
+
+    func startUpdateMonitoring() {
+        appUpdater.startScheduledChecks(
+            policyProvider: { [weak self] in
+                guard let self else { return (false, nil) }
+                return (self.config.update.autoCheckEnabled, self.config.update.lastCheckDate)
+            },
+            onCheckSucceeded: { [weak self] checkedAt in
+                self?.recordUpdateCheckDate(checkedAt)
+            }
+        )
+    }
+
+    func updateAutoCheckEnabled(_ enabled: Bool) {
+        config.update.autoCheckEnabled = enabled
+        persistConfig()
+        if enabled {
+            startUpdateMonitoring()
+        } else {
+            appUpdater.stopScheduledChecks()
+        }
+    }
+
+    func checkForUpdatesManually() {
+        appUpdater.checkForUpdates(userInitiated: true) { [weak self] checkedAt in
+            self?.recordUpdateCheckDate(checkedAt)
+        }
+    }
+
+    func installAvailableUpdate() {
+        guard let release = availableUpdateRelease else { return }
+        appUpdater.installUpdate(release)
+    }
+
+    func openUpdateReleasePage(_ url: URL? = nil) {
+        appUpdater.openReleasePage(url)
+    }
+
+    private func recordUpdateCheckDate(_ date: Date) {
+        config.update.lastCheckDate = date
+        persistConfig()
     }
 
     func selectTab(_ tab: MainSidebarTab) {
