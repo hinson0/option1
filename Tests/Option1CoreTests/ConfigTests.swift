@@ -17,6 +17,8 @@ struct ConfigTests {
         #expect(config.ui.appearance == .dark)
         #expect(config.ui.menuBarClickAction == .openMainWindow)
         #expect(config.ui.hudPosition == .bottomCenter)
+        #expect(config.update.autoCheckEnabled == true)
+        #expect(config.update.lastCheckDate == nil)
     }
 
     @Test("Resolved API key prefers stored key and falls back to DEEPSEEK_API_KEY env")
@@ -180,5 +182,24 @@ struct ConfigTests {
         #expect(loaded.api.apiKey == "sk-keep-me")
         #expect(loaded.persona.customText == "my custom prompt")
         #expect(loaded.persona.selection == .preset(.computerScience))
+        #expect(loaded.update.autoCheckEnabled == true)
+        #expect(loaded.update.lastCheckDate == nil)
+    }
+
+    @Test("UpdateConfig persists autoCheckEnabled and lastCheckDate")
+    func updateConfigPersists() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("option1-upd-cfg-\(UUID().uuidString)")
+        let fileURL = tempRoot.appendingPathComponent("config.json")
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let checkedAt = Date(timeIntervalSince1970: 1_765_000_000)
+        var config = AppConfig.default
+        config.update = UpdateConfig(autoCheckEnabled: false, lastCheckDate: checkedAt)
+
+        let store = ConfigStore(fileURL: fileURL)
+        try store.save(config)
+        let loaded = store.load()
+        #expect(loaded.update.autoCheckEnabled == false)
+        #expect(loaded.update.lastCheckDate == checkedAt)
     }
 }

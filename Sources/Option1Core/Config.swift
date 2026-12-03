@@ -310,25 +310,54 @@ public struct UIConfig: Codable, Equatable, Sendable {
     }
 }
 
+public struct UpdateConfig: Codable, Equatable, Sendable {
+    public var autoCheckEnabled: Bool
+    public var lastCheckDate: Date?
+
+    public init(
+        autoCheckEnabled: Bool = true,
+        lastCheckDate: Date? = nil
+    ) {
+        self.autoCheckEnabled = autoCheckEnabled
+        self.lastCheckDate = lastCheckDate
+    }
+
+    public static let `default` = UpdateConfig()
+
+    private enum CodingKeys: String, CodingKey {
+        case autoCheckEnabled
+        case lastCheckDate
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.autoCheckEnabled = (try? container.decode(Bool.self, forKey: .autoCheckEnabled)) ?? true
+        self.lastCheckDate = try? container.decodeIfPresent(Date.self, forKey: .lastCheckDate)
+    }
+}
+
 public struct AppConfig: Codable, Equatable, Sendable {
     public var api: APIConfig
     public var persona: PersonaConfig
     public var hotkeys: HotkeyConfig
     public var translation: TranslationBehaviorConfig
     public var ui: UIConfig
+    public var update: UpdateConfig
 
     public init(
         api: APIConfig = .default,
         persona: PersonaConfig = .default,
         hotkeys: HotkeyConfig = .default,
         translation: TranslationBehaviorConfig = .default,
-        ui: UIConfig = .default
+        ui: UIConfig = .default,
+        update: UpdateConfig = .default
     ) {
         self.api = api
         self.persona = persona
         self.hotkeys = hotkeys
         self.translation = translation
         self.ui = ui
+        self.update = update
     }
 
     public static let `default` = AppConfig()
@@ -339,6 +368,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         case hotkeys
         case translation
         case ui
+        case update
     }
 
     public init(from decoder: Decoder) throws {
@@ -348,6 +378,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.hotkeys = (try? container.decode(HotkeyConfig.self, forKey: .hotkeys)) ?? .default
         self.translation = (try? container.decode(TranslationBehaviorConfig.self, forKey: .translation)) ?? .default
         self.ui = (try? container.decode(UIConfig.self, forKey: .ui)) ?? .default
+        self.update = (try? container.decode(UpdateConfig.self, forKey: .update)) ?? .default
     }
 }
 
