@@ -11,21 +11,21 @@ let testSwiftSettings: [SwiftSetting] = useCLTTestingPlugin
     : []
 
 let package = Package(
-    name: "smart1",
+    name: "option1",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .library(name: "Smart1Core", targets: ["Smart1Core"]),
-        .executable(name: "smart1", targets: ["Smart1App"])
+        .library(name: "Option1Core", targets: ["Option1Core"]),
+        .executable(name: "option1", targets: ["Option1App"])
     ],
     targets: [
         .target(
-            name: "Smart1Core"
+            name: "Option1Core"
         ),
         .executableTarget(
-            name: "Smart1App",
-            dependencies: ["Smart1Core"],
+            name: "Option1App",
+            dependencies: ["Option1Core"],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),
@@ -34,8 +34,8 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "Smart1CoreTests",
-            dependencies: ["Smart1Core"],
+            name: "Option1CoreTests",
+            dependencies: ["Option1Core"],
             swiftSettings: testSwiftSettings
         )
     ]

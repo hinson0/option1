@@ -1,6 +1,6 @@
 import Carbon.HIToolbox
 import Foundation
-import Smart1Core
+import Option1Core
 
 enum HotkeySlot: UInt32, CaseIterable, Sendable {
     case colloquial = 1
@@ -9,7 +9,7 @@ enum HotkeySlot: UInt32, CaseIterable, Sendable {
 
 @MainActor
 final class HotkeyManager {
-    private static let signature: OSType = 0x534D5431 // "SMT1"
+    private static let signature: OSType = 0x4F505431 // "OPT1"
 
     private var eventHandlerRef: EventHandlerRef?
     private var hotKeyRefs: [HotkeySlot: EventHotKeyRef] = [:]
@@ -79,7 +79,7 @@ final class HotkeyManager {
             &ref
         )
         guard status == noErr, let validRef = ref else {
-            throw Smart1Error.hotkeyRegistrationFailed("快捷键 \(binding.displayString) 注册失败（可能已被占用）")
+            throw Option1Error.hotkeyRegistrationFailed("快捷键 \(binding.displayString) 注册失败（可能已被占用）")
         }
         hotKeyRefs[slot] = validRef
     }
