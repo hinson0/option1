@@ -41,7 +41,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        installStandardEditMenu()
+        MainMenuBuilder.installMainMenu()
 
         Option1Theme.applyApplicationAppearance(viewModel.config.ui.appearance)
         statusHUD.position = viewModel.config.ui.hudPosition
@@ -192,26 +192,6 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             }
             await coordinator.trigger(mode: mode, config: latest)
         }
-    }
-
-    private func installStandardEditMenu() {
-        let mainMenu = NSMenu()
-        let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Edit")
-
-        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        let redoItem = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
-        redoItem.keyEquivalentModifierMask = [.command, .shift]
-        editMenu.addItem(redoItem)
-        editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-
-        editMenuItem.submenu = editMenu
-        mainMenu.addItem(editMenuItem)
-        NSApp.mainMenu = mainMenu
     }
 
     private func updateStatusIcon(isTranslating: Bool) {
