@@ -148,10 +148,11 @@ public sealed class UpdateTests : IDisposable
     public void UpdateInstallerPlanEnforcesThrottleEligibilityAndSilentArgs()
     {
         var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
+        Assert.Equal(TimeSpan.FromHours(4), UpdateInstallerPlan.DefaultCheckInterval);
         Assert.False(UpdateInstallerPlan.ShouldPerformAutomaticCheck(false, null, now));
         Assert.True(UpdateInstallerPlan.ShouldPerformAutomaticCheck(true, null, now));
-        Assert.False(UpdateInstallerPlan.ShouldPerformAutomaticCheck(true, now.AddHours(-23), now));
-        Assert.True(UpdateInstallerPlan.ShouldPerformAutomaticCheck(true, now.AddHours(-24), now));
+        Assert.False(UpdateInstallerPlan.ShouldPerformAutomaticCheck(true, now - new TimeSpan(3, 59, 0), now));
+        Assert.True(UpdateInstallerPlan.ShouldPerformAutomaticCheck(true, now.AddHours(-4), now));
 
         Assert.IsType<InstallEligibility.Ineligible>(
             UpdateInstallerPlan.CheckInstallEligibility(@"C:\repo\windows\src\Option1.App\bin\Release\net10.0-windows\win-x64"));

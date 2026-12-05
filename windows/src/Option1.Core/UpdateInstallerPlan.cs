@@ -12,7 +12,7 @@ public abstract record InstallEligibility
 
 public static class UpdateInstallerPlan
 {
-    public static readonly TimeSpan DefaultCheckInterval = TimeSpan.FromHours(24);
+    public static readonly TimeSpan DefaultCheckInterval = TimeSpan.FromHours(4);
 
     public static bool ShouldPerformAutomaticCheck(
         bool autoCheckEnabled,

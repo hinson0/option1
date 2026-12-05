@@ -38,7 +38,7 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(TranslationDirection.Auto, cfg.Translation.Direction);
         Assert.True(cfg.Translation.ShowCardOnReadOnly);
         Assert.Equal(AppAppearance.Dark, cfg.Ui.Appearance);
-        Assert.Equal(TrayClickAction.ShowQuickMenu, cfg.Ui.TrayClickAction);
+        Assert.Equal(TrayClickAction.OpenMainWindow, cfg.Ui.TrayClickAction);
         Assert.Equal(HudPosition.BottomCenter, cfg.Ui.HudPosition);
         Assert.True(cfg.Update.AutoCheckEnabled);
         Assert.Null(cfg.Update.LastCheckUtc);
@@ -109,6 +109,19 @@ public sealed class ConfigTests : IDisposable
         // Corrupt JSON safely returns Default
         File.WriteAllText(path, "{not valid json");
         Assert.Equal(AppConfig.Default, store.Load());
+    }
+
+    [Theory]
+    [InlineData("""{ "ui": { "appearance": "light" } }""", TrayClickAction.OpenMainWindow)]
+    [InlineData("""{ "ui": { "menuBarClickAction": "showQuickMenu" } }""", TrayClickAction.ShowQuickMenu)]
+    [InlineData("""{ "ui": { "menuBarClickAction": "unknown" } }""", TrayClickAction.OpenMainWindow)]
+    [InlineData("""{ "ui": { "menuBarClickAction": 99 } }""", TrayClickAction.OpenMainWindow)]
+    public void LoadUsesDefaultTrayClickActionUnlessConfigured(string json, TrayClickAction expected)
+    {
+        var path = Path.Combine(_tempDir, "config.json");
+        File.WriteAllText(path, json);
+
+        Assert.Equal(expected, new ConfigStore(path).Load().Ui.TrayClickAction);
     }
 
     [Fact]

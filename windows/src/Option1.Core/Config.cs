@@ -293,7 +293,7 @@ public static class TrayClickActionExtensions
     {
         TrayClickAction.OpenMainWindow => "打开主窗口",
         TrayClickAction.ShowQuickMenu => "轻量快捷菜单",
-        _ => "轻量快捷菜单"
+        _ => "打开主窗口"
     };
 }
 
@@ -322,7 +322,7 @@ public sealed record UiConfig(
     [property: JsonPropertyName("hudPosition")] HudPosition HudPosition)
 {
     public UiConfig()
-        : this(AppAppearance.Dark, TrayClickAction.ShowQuickMenu, HudPosition.BottomCenter)
+        : this(AppAppearance.Dark, TrayClickAction.OpenMainWindow, HudPosition.BottomCenter)
     {
     }
 
@@ -447,6 +447,11 @@ public sealed class ConfigStore
 
         var translation = TryDeserialize(root, "translation", TranslationBehaviorConfig.Default);
         var ui = TryDeserialize(root, "ui", UiConfig.Default);
+        if (!Enum.IsDefined(ui.TrayClickAction))
+        {
+            ui = ui with { TrayClickAction = UiConfig.Default.TrayClickAction };
+        }
+
         var update = TryDeserialize(root, "update", UpdateConfig.Default);
 
         return new AppConfig(api, persona, hotkeys, translation, ui, update);
