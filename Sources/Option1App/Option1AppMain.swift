@@ -140,6 +140,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
                 keyEquivalent: ""
             )
             updateItem.target = self
+            updateItem.image = makeUpdateDotImage()
             menu.addItem(updateItem)
         }
 
@@ -176,6 +177,16 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
         button.performClick(nil)
         statusItem.menu = nil
+    }
+
+    private func makeUpdateDotImage() -> NSImage {
+        let image = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { rect in
+            Option1Theme.statusGreenNS.setFill()
+            NSBezierPath(ovalIn: rect).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 
     @objc private func openMainWindowAction() {

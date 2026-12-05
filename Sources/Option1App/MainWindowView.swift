@@ -101,6 +101,7 @@ struct MainWindowView: View {
     private func sidebarItem(_ tab: MainSidebarTab) -> some View {
         let isActive = viewModel.selectedTab == tab
         let isHovered = viewModel.hoveredTab == tab
+        let showsUpdateBadge = tab == .general && viewModel.hasAvailableUpdate
 
         return Button {
             viewModel.selectTab(tab)
@@ -117,11 +118,13 @@ struct MainWindowView: View {
 
                 Spacer()
 
-                if tab == .general && viewModel.hasAvailableUpdate {
-                    Circle()
-                        .fill(Option1Theme.accentText)
-                        .frame(width: 7, height: 7)
-                        .accessibilityLabel("有可用新版本")
+                if showsUpdateBadge {
+                    Text("新版")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(Option1Theme.statusGreen)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Option1Theme.statusGreenSoft))
                 }
             }
             .padding(.horizontal, 11)
@@ -133,7 +136,7 @@ struct MainWindowView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tab.title)
+        .accessibilityLabel(showsUpdateBadge ? "\(tab.title)，有可用新版本" : tab.title)
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .onHover { hovering in
             viewModel.hoveredTab = hovering ? tab : (viewModel.hoveredTab == tab ? nil : viewModel.hoveredTab)

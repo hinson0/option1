@@ -118,7 +118,7 @@ struct GeneralTabView: View {
             Option1Card(header: "软件更新", trailingText: "当前 \(viewModel.currentVersionDisplay)") {
                 Option1SettingRow(
                     title: "自动检查更新",
-                    subtitle: "定期静默检查 GitHub Releases 正式版，不弹窗打断输入"
+                    subtitle: "每 4 小时静默检查 GitHub Releases 正式版，不弹窗打断输入"
                 ) {
                     Toggle("", isOn: Binding(
                         get: { viewModel.config.update.autoCheckEnabled },

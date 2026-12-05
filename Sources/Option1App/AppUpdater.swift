@@ -99,8 +99,8 @@ final class AppUpdater {
                    ) {
                     await self.performCheck(userInitiated: false, onCheckSucceeded: onCheckSucceeded)
                 }
-                // Re-evaluate hourly so sleep/wake does not delay the 24h window excessively
-                try? await Task.sleep(for: .seconds(3600))
+                // Re-evaluate the 4-hour check window every 30 minutes.
+                try? await Task.sleep(for: .seconds(1800))
             }
         }
     }
