@@ -27,13 +27,21 @@ https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 ## Requirements
 
-- macOS 14+ (Apple Silicon or Intel)
-- Swift 6.0+ toolchain (Command Line Tools is enough — **no Xcode.app required**)
-- DeepSeek API key (or any OpenAI-compatible API endpoint/key)
+- **macOS**: macOS 14+ (Apple Silicon or Intel); building from source requires Swift 6.0+ CLT (no Xcode.app required)
+- **Windows**: Windows 10 / 11 (`x64`), zero external runtime dependencies required for end users (building from source requires .NET 10 SDK)
+- **API**: DeepSeek API key (or any OpenAI-compatible API endpoint/key)
 
 ## Quick Start
 
-### Option A: Download Prebuilt App (Recommended)
+### Windows 10/11 (Per-User Installer)
+
+1. Download `option1-vX.Y.Z-windows-x64-setup.exe` from [GitHub Releases](https://github.com/hinson0/option1/releases/latest).
+2. Double-click to install into `%LOCALAPPDATA%\Programs\option1` (no admin elevation or extra runtime needed).
+3. Because the installer is unsigned, if Windows SmartScreen prompts on first launch, click **More info → Run anyway**.
+4. Enter your API key under **大模型**, then press **`Ctrl+1` (Colloquial)** or **`Ctrl+2` (Persona)** anywhere (customizable under **快捷翻译** if a host shortcut conflicts).
+5. Future releases appear unobtrusively in **通用与外观** and the tray menu for one-click SHA-256 verified silent auto-updates.
+
+### macOS Option A: Download Prebuilt App (Recommended)
 
 Download the latest universal macOS `.dmg` or `.zip` from [GitHub Releases](https://github.com/hinson0/option1/releases/latest), drag `option1.app` into `/Applications`, and if macOS Gatekeeper blocks first launch (ad-hoc signed), run:
 
@@ -61,10 +69,11 @@ open ~/Applications/option1.app
 
 ## Configuration
 
-Settings and your API key are stored locally at `~/.option1/config.json` (directory `0700`, file `0600`) and are never committed to Git. Existing `~/.smart1/config.json` files are copied automatically on first launch while leaving the legacy directory intact.
+- **macOS**: Stored locally at `~/.option1/config.json` (directory `0700`, file `0600`). Existing `~/.smart1/config.json` files migrate automatically on first launch.
+- **Windows**: Stored locally at `%APPDATA%\option1\config.json` (preserved across upgrades).
+- Both platforms fall back to `DEEPSEEK_API_KEY` when `apiKey` is blank on official DeepSeek endpoints.
 
 ## Architecture
 
-- `Sources/Option1Core/`: Pure `Foundation`-only core (`Config`, `HotkeyBinding`, `PromptBuilder`, `TranslationClient`, `TranslationCoordinator`, `LaunchAtLogin`) — 100% unit-tested via `swift test`.
-- `Sources/Option1App/`: Native macOS `AppKit`/`SwiftUI` layer (`MainWindowController`, `MainWindowView`, `TranslationResultPanel`, `StatusHUD`, `HotkeyManager`, `TextInteractor`, `ClipboardSnapshot`).
-- `Tests/Option1CoreTests/`: Swift Testing unit & state-machine test suites.
+- `Sources/Option1Core/`, `Sources/Option1App/`, `Tests/Option1CoreTests/`: Native Swift macOS client (`swift test`).
+- `windows/src/Option1.Core/`, `windows/src/Option1.App/`, `windows/tests/Option1.Core.Tests/`, `windows/installer/option1.iss`: Parallel `.NET 10 LTS` WPF Windows client and Inno Setup per-user installer.

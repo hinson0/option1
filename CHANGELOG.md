@@ -2,6 +2,19 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- **Parallel Windows 10/11 (`x64`) client (`windows/`)**:
+  - Built on `.NET 10 LTS` WPF (`Option1.Core`, `Option1.App`, `Option1.Core.Tests`) with zero modification to the pure Swift macOS client.
+  - Default global hotkeys `Ctrl+1` (Colloquial) and `Ctrl+2` (Persona) via Win32 `RegisterHotKey` (`MOD_NOREPEAT`), rebindable in the 4-tab dark/light settings window.
+  - Supports in-place replacement (with `GetAsyncKeyState` modifier-release settle, `SendInput`, foreground HWND+PID focus guard, and full-format `EnumClipboardFormats` snapshot/restore), UI Automation password & read-only detection, non-activating obsidian HUD, read-only floating translation card, system tray quick menu, and `HKCU` launch-at-login.
+  - Added per-user Inno Setup installer (`option1-vX.Y.Z-windows-x64-setup.exe`), in-app SHA-256 verified silent auto-updater, and dual-platform GitHub Actions release packaging with unified `SHA256SUMS.txt`.
+- **Real-time macOS Accessibility permission sync**: Automatically syncs Accessibility permission grant status via app activation, distributed notifications, and bounded polling while the permission prompt or main window is active.
+
+### Changed
+- **macOS menu-bar click default**: Clicking the menu-bar icon now defaults to opening the lightweight quick menu for new installs (existing explicit `openMainWindow` preferences are preserved).
+
 ## [2.1.0] - 2026-12-03
 
 ### Added

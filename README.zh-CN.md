@@ -28,13 +28,21 @@ https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 ## 环境要求
 
-- macOS 14+（同时支持 Apple Silicon 与 Intel）
-- Swift 6.0+（仅需系统 Command Line Tools，**无需安装 Xcode.app**）
-- DeepSeek API Key（或任意 OpenAI 兼容接口）
+- **macOS**：macOS 14+（Apple Silicon / Intel），本地源码构建需 Swift 6.0+（仅需 Command Line Tools，无需 Xcode.app）
+- **Windows**：Windows 10 / 11（`x64`），直接安装运行**零额外运行库依赖**（自包含安装包，本地编译需 .NET 10 SDK）
+- **大模型接口**：DeepSeek API Key（或任意 OpenAI 兼容接口）
 
 ## 快速开始
 
-### 方式一：直接下载预编译安装包（推荐）
+### Windows 10/11（直接安装）
+
+1. 前往 [GitHub Releases](https://github.com/hinson0/option1/releases/latest) 下载 `option1-vX.Y.Z-windows-x64-setup.exe`；
+2. 双击安装（用户级目录 `%LOCALAPPDATA%\Programs\option1`，无需管理员权限，也无需安装 Python / .NET 运行库）；
+3. 安装包未购买付费签名证书，首次运行时若出现 Windows SmartScreen 拦截提示，点击 **「更多信息」→「仍要运行」** 即可；
+4. 在主窗口 **大模型** 页面填入 API Key 后，即可在任意应用按默认快捷键 **`Ctrl+1`（口语） / `Ctrl+2`（Persona）** 使用（如与浏览器切换标签等快捷键冲突，可在 **快捷翻译** 页点击胶囊控件自行改键）；
+5. 后续新版本会在 **通用与外观** 与托盘菜单静默提示，点击 **「立即更新并重启」** 自动校验 SHA-256 并静默覆盖升级。
+
+### macOS：方式一 · 直接下载预编译安装包（推荐）
 
 前往 [GitHub Releases](https://github.com/hinson0/option1/releases/latest) 下载最新的 Universal 版 `.dmg` 或 `.zip`，将 `option1.app` 拖入「应用程序」；由于采用 ad-hoc 自签名，首次打开若被 macOS 拦截可执行一次：
 
@@ -64,10 +72,11 @@ open ~/Applications/option1.app
 
 ## 配置与隐私
 
-配置和 API Key 保存在本机 `~/.option1/config.json`（目录权限 `0700`、文件权限 `0600`），不会进入 Git 仓库；旧版 `~/.smart1/config.json` 会在首次启动时自动复制迁移且保留原文件。配置文件中 `apiKey` 留空时自动回退读取环境变量 `DEEPSEEK_API_KEY`。
+- **macOS**：配置保存在 `~/.option1/config.json`（目录权限 `0700`、文件权限 `0600`）；旧版 `~/.smart1/config.json` 会在首次启动时自动复制迁移且保留原文件。
+- **Windows**：配置保存在 `%APPDATA%\option1\config.json`（卸载或自动更新均保留用户配置）。
+- 两端在 `apiKey` 留空且使用 DeepSeek 官方地址时，均自动回退读取环境变量 `DEEPSEEK_API_KEY`。
 
 ## 代码结构
 
-- `Sources/Option1Core/`：纯 `Foundation` 核心业务层（配置与旧版迁移、快捷键模型、双向 Prompt 构造、OpenAI 兼容客户端、原地/只读协调状态机、开机自启），全部由 `swift test` 单测覆盖。
-- `Sources/Option1App/`：薄 macOS `AppKit`/`SwiftUI` 适配层（Carbon `RegisterEventHotKey` 全局热键、Accessibility 只读焦点判定、`CGEventSource(.privateState)` 防串键抓字粘贴、剪贴板全类型快照、不抢焦药丸 HUD、只读悬浮译文卡片与 4 栏独立主窗口）。
-- `Tests/Option1CoreTests/`：Swift Testing 单元与状态机测试套件。
+- `Sources/Option1Core/`、`Sources/Option1App/`、`Tests/Option1CoreTests/`：macOS 纯 Swift 原生端（`swift test`）。
+- `windows/src/Option1.Core/`、`windows/src/Option1.App/`、`windows/tests/Option1.Core.Tests/`、`windows/installer/option1.iss`：Windows 并行 `.NET 10 LTS` WPF 客户端与 Inno Setup 用户级安装器。
