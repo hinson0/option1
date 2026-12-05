@@ -302,22 +302,23 @@ struct UpdateTests {
         )
     }
 
-    @Test("Automatic check scheduling respects enabled toggle and 24-hour throttle")
+    @Test("Automatic check scheduling respects enabled toggle and 4-hour throttle")
     func automaticCheckThrottle() {
         let now = Date(timeIntervalSince1970: 1_765_100_000)
+        #expect(UpdateInstallerPlan.defaultCheckInterval == 4 * 60 * 60)
         #expect(UpdateInstallerPlan.shouldPerformAutomaticCheck(autoCheckEnabled: false, lastCheckDate: nil, now: now) == false)
         #expect(UpdateInstallerPlan.shouldPerformAutomaticCheck(autoCheckEnabled: true, lastCheckDate: nil, now: now) == true)
         #expect(
             UpdateInstallerPlan.shouldPerformAutomaticCheck(
                 autoCheckEnabled: true,
-                lastCheckDate: now.addingTimeInterval(-3600),
+                lastCheckDate: now.addingTimeInterval(-(3 * 60 * 60 + 59 * 60)),
                 now: now
             ) == false
         )
         #expect(
             UpdateInstallerPlan.shouldPerformAutomaticCheck(
                 autoCheckEnabled: true,
-                lastCheckDate: now.addingTimeInterval(-25 * 3600),
+                lastCheckDate: now.addingTimeInterval(-4 * 60 * 60),
                 now: now
             ) == true
         )

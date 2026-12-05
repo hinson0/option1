@@ -7,7 +7,7 @@ public enum InstallEligibility: Equatable, Sendable {
 
 public enum UpdateInstallerPlan {
     public static let expectedBundleIdentifier = "com.option1.app"
-    public static let defaultCheckInterval: TimeInterval = 24 * 60 * 60
+    public static let defaultCheckInterval: TimeInterval = 4 * 60 * 60
 
     public static func checkEligibility(
         bundleURL: URL,
