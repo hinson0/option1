@@ -61,10 +61,6 @@ final class TranslationResultPanel: ResultCardPresenting {
     }
 
     func hide() async {
-        await hide(restorePreviousApp: false)
-    }
-
-    func hide(restorePreviousApp: Bool) async {
         retranslateTask?.cancel()
         copyFeedbackTask?.cancel()
         removeMonitors()
