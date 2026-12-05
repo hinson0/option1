@@ -29,20 +29,15 @@ final class TranslationResultPanel: ResultCardPresenting {
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
     private var localKeyMonitor: Any?
+    private var globalKeyMonitor: Any?
     private var retranslateTask: Task<Void, Never>?
     private var copyFeedbackTask: Task<Void, Never>?
-    private var previousApp: NSRunningApplication?
 
     var onRetranslate: (@MainActor (_ text: String, _ selection: ActivePersonaSelection, _ direction: TranslationDirection) async throws -> (String, TimeInterval, String))?
 
     func showResult(_ payload: TranslationCardPayload) async {
         retranslateTask?.cancel()
         copyFeedbackTask?.cancel()
-
-        let frontmost = NSWorkspace.shared.frontmostApplication
-        if frontmost?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            previousApp = frontmost
-        }
 
         state.sourceText = payload.sourceText
         state.translatedText = payload.translatedText
@@ -66,19 +61,14 @@ final class TranslationResultPanel: ResultCardPresenting {
     }
 
     func hide() async {
-        await hide(restorePreviousApp: true)
+        await hide(restorePreviousApp: false)
     }
 
     func hide(restorePreviousApp: Bool) async {
         retranslateTask?.cancel()
         copyFeedbackTask?.cancel()
         removeMonitors()
-        let wasVisible = panel?.isVisible ?? false
         panel?.orderOut(nil)
-        if restorePreviousApp, wasVisible, let previousApp, !previousApp.isTerminated {
-            previousApp.activate()
-        }
-        previousApp = nil
     }
 
     private func selectionFromMode(_ mode: TranslationMode) -> ActivePersonaSelection {
@@ -98,7 +88,7 @@ final class TranslationResultPanel: ResultCardPresenting {
 
         let panel = FloatingResultPanelWindow(
             contentRect: NSRect(x: 0, y: 0, width: 412, height: 220),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -108,6 +98,7 @@ final class TranslationResultPanel: ResultCardPresenting {
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
 
         let rootView = TranslationResultCardView(
@@ -150,8 +141,7 @@ final class TranslationResultPanel: ResultCardPresenting {
         originY = min(max(originY, visible.minY + margin), visible.maxY - height - margin)
 
         panel.setFrame(NSRect(x: originX, y: originY, width: width, height: height), display: true)
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
     }
 
     private func triggerRetranslate(selection: ActivePersonaSelection) {
@@ -228,6 +218,15 @@ final class TranslationResultPanel: ResultCardPresenting {
             return event
         }
 
+        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 53 { // Esc
+                Task { @MainActor in
+                    guard let self, self.isVisible else { return }
+                    await self.hide()
+                }
+            }
+        }
+
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self, let panel = self.panel, panel.isVisible else { return event }
             if let windowLevel = event.window?.level.rawValue,
@@ -235,7 +234,7 @@ final class TranslationResultPanel: ResultCardPresenting {
                 return event
             }
             if !panel.frame.contains(NSEvent.mouseLocation) {
-                Task { @MainActor in await self.hide(restorePreviousApp: false) }
+                Task { @MainActor in await self.hide() }
             }
             return event
         }
@@ -244,10 +243,18 @@ final class TranslationResultPanel: ResultCardPresenting {
             Task { @MainActor in
                 guard let self, let panel = self.panel, panel.isVisible else { return }
                 let mouse = NSEvent.mouseLocation
-                if !panel.frame.contains(mouse) {
-                    await self.hide(restorePreviousApp: false)
+                if !panel.frame.contains(mouse), !self.isPointInsidePopUpMenuWindow(mouse) {
+                    await self.hide()
                 }
             }
+        }
+    }
+
+    private func isPointInsidePopUpMenuWindow(_ point: NSPoint) -> Bool {
+        NSApp.windows.contains { window in
+            window.isVisible
+                && window.level.rawValue >= NSWindow.Level.popUpMenu.rawValue
+                && window.frame.contains(point)
         }
     }
 
@@ -255,6 +262,10 @@ final class TranslationResultPanel: ResultCardPresenting {
         if let localKeyMonitor {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil
+        }
+        if let globalKeyMonitor {
+            NSEvent.removeMonitor(globalKeyMonitor)
+            self.globalKeyMonitor = nil
         }
         if let localClickMonitor {
             NSEvent.removeMonitor(localClickMonitor)
