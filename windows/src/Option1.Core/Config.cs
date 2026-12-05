@@ -331,10 +331,11 @@ public sealed record UiConfig(
 
 public sealed record UpdateConfig(
     [property: JsonPropertyName("autoCheckEnabled")] bool AutoCheckEnabled,
-    [property: JsonPropertyName("lastCheckDate")] DateTimeOffset? LastCheckUtc)
+    [property: JsonPropertyName("lastCheckDate")] DateTimeOffset? LastCheckUtc,
+    [property: JsonPropertyName("lastAttemptDate")] DateTimeOffset? LastAttemptUtc = null)
 {
     public UpdateConfig()
-        : this(true, null)
+        : this(true, null, null)
     {
     }
 

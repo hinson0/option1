@@ -370,6 +370,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UpdateConfig(_config with { Update = _config.Update with { LastCheckUtc = checkedAt } });
     }
 
+    public void RecordLastUpdateAttempt(DateTimeOffset attemptedAt)
+    {
+        UpdateConfig(_config with { Update = _config.Update with { LastAttemptUtc = attemptedAt } });
+    }
+
     public void InstallAvailableUpdate()
     {
         if (_updateStatus.AvailableRelease is { } release)

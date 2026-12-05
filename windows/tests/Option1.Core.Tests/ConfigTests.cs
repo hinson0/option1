@@ -42,6 +42,7 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(HudPosition.BottomCenter, cfg.Ui.HudPosition);
         Assert.True(cfg.Update.AutoCheckEnabled);
         Assert.Null(cfg.Update.LastCheckUtc);
+        Assert.Null(cfg.Update.LastAttemptUtc);
     }
 
     [Fact]
@@ -71,6 +72,8 @@ public sealed class ConfigTests : IDisposable
         var missing = store.Load();
         Assert.Equal(AppConfig.Default, missing);
 
+        var checkedAt = DateTimeOffset.Parse("2026-12-01T00:00:00Z");
+        var attemptedAt = checkedAt.AddHours(5);
         var custom = AppConfig.Default with
         {
             Api = new ApiConfig("sk-test", "https://example.com/v1", "custom-model"),
@@ -81,7 +84,7 @@ public sealed class ConfigTests : IDisposable
             },
             Translation = new TranslationBehaviorConfig(TranslationDirection.ToEnglish, false),
             Ui = new UiConfig(AppAppearance.Light, TrayClickAction.OpenMainWindow, HudPosition.NearCursor),
-            Update = new UpdateConfig(false, DateTimeOffset.Parse("2026-12-01T00:00:00Z"))
+            Update = new UpdateConfig(false, checkedAt, attemptedAt)
         };
 
         store.Save(custom);
@@ -92,6 +95,7 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(custom.Translation, loaded.Translation);
         Assert.Equal(custom.Ui, loaded.Ui);
         Assert.Equal(custom.Update, loaded.Update);
+        Assert.Equal(attemptedAt, loaded.Update.LastAttemptUtc);
 
         // Unknown legacy preset falls back to ComputerScience cleanly
         File.WriteAllText(path, """
@@ -109,6 +113,20 @@ public sealed class ConfigTests : IDisposable
         // Corrupt JSON safely returns Default
         File.WriteAllText(path, "{not valid json");
         Assert.Equal(AppConfig.Default, store.Load());
+    }
+
+    [Fact]
+    public void LoadPreservesLastSuccessfulCheckFromLegacyUpdateConfig()
+    {
+        var path = Path.Combine(_tempDir, "config.json");
+        File.WriteAllText(path, """
+            { "update": { "autoCheckEnabled": false, "lastCheckDate": "2026-12-01T00:00:00Z" } }
+            """);
+
+        var update = new ConfigStore(path).Load().Update;
+
+        Assert.Equal(new UpdateConfig(false, DateTimeOffset.Parse("2026-12-01T00:00:00Z")), update);
+        Assert.Null(update.LastAttemptUtc);
     }
 
     [Theory]

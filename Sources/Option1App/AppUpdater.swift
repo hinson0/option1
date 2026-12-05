@@ -83,7 +83,8 @@ final class AppUpdater {
     }
 
     func startScheduledChecks(
-        policyProvider: @escaping @MainActor () -> (enabled: Bool, lastCheckDate: Date?),
+        policyProvider: @escaping @MainActor () -> (enabled: Bool, lastCheckDate: Date?, lastAttemptDate: Date?),
+        onAutoAttempt: @escaping @MainActor (Date) -> Void,
         onCheckSucceeded: @escaping @MainActor (Date) -> Void
     ) {
         scheduleTask?.cancel()
@@ -93,13 +94,16 @@ final class AppUpdater {
             while !Task.isCancelled {
                 guard let self else { return }
                 let policy = policyProvider()
+                let lastAttemptDate = [self.lastAutoAttemptDate, policy.lastAttemptDate].compactMap { $0 }.max()
                 if !self.status.isBusy,
                    UpdateInstallerPlan.shouldPerformAutomaticCheck(
                        autoCheckEnabled: policy.enabled,
                        lastCheckDate: policy.lastCheckDate,
-                       lastAttemptDate: self.lastAutoAttemptDate
+                       lastAttemptDate: lastAttemptDate
                    ) {
-                    self.lastAutoAttemptDate = Date()
+                    let attemptedAt = Date()
+                    self.lastAutoAttemptDate = attemptedAt
+                    onAutoAttempt(attemptedAt)
                     await self.performCheck(userInitiated: false, onCheckSucceeded: onCheckSucceeded)
                 }
                 // Re-evaluate the 4-hour check window every 30 minutes.

@@ -313,13 +313,16 @@ public struct UIConfig: Codable, Equatable, Sendable {
 public struct UpdateConfig: Codable, Equatable, Sendable {
     public var autoCheckEnabled: Bool
     public var lastCheckDate: Date?
+    public var lastAttemptDate: Date?
 
     public init(
         autoCheckEnabled: Bool = true,
-        lastCheckDate: Date? = nil
+        lastCheckDate: Date? = nil,
+        lastAttemptDate: Date? = nil
     ) {
         self.autoCheckEnabled = autoCheckEnabled
         self.lastCheckDate = lastCheckDate
+        self.lastAttemptDate = lastAttemptDate
     }
 
     public static let `default` = UpdateConfig()
@@ -327,12 +330,14 @@ public struct UpdateConfig: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case autoCheckEnabled
         case lastCheckDate
+        case lastAttemptDate
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.autoCheckEnabled = (try? container.decode(Bool.self, forKey: .autoCheckEnabled)) ?? true
         self.lastCheckDate = try? container.decodeIfPresent(Date.self, forKey: .lastCheckDate)
+        self.lastAttemptDate = try? container.decodeIfPresent(Date.self, forKey: .lastAttemptDate)
     }
 }
 

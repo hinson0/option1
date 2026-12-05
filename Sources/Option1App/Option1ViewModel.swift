@@ -193,8 +193,12 @@ final class Option1ViewModel: ObservableObject {
     func startUpdateMonitoring() {
         appUpdater.startScheduledChecks(
             policyProvider: { [weak self] in
-                guard let self else { return (false, nil) }
-                return (self.config.update.autoCheckEnabled, self.config.update.lastCheckDate)
+                guard let self else { return (false, nil, nil) }
+                let update = self.config.update
+                return (update.autoCheckEnabled, update.lastCheckDate, update.lastAttemptDate)
+            },
+            onAutoAttempt: { [weak self] attemptedAt in
+                self?.recordUpdateAttemptDate(attemptedAt)
             },
             onCheckSucceeded: { [weak self] checkedAt in
                 self?.recordUpdateCheckDate(checkedAt)
@@ -229,6 +233,11 @@ final class Option1ViewModel: ObservableObject {
 
     private func recordUpdateCheckDate(_ date: Date) {
         config.update.lastCheckDate = date
+        persistConfig()
+    }
+
+    private func recordUpdateAttemptDate(_ date: Date) {
+        config.update.lastAttemptDate = date
         persistConfig()
     }
 

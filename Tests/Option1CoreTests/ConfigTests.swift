@@ -19,6 +19,7 @@ struct ConfigTests {
         #expect(config.ui.hudPosition == .bottomCenter)
         #expect(config.update.autoCheckEnabled == true)
         #expect(config.update.lastCheckDate == nil)
+        #expect(config.update.lastAttemptDate == nil)
     }
 
     @Test("Resolved API key prefers stored key and falls back to DEEPSEEK_API_KEY env")
@@ -189,21 +190,35 @@ struct ConfigTests {
         #expect(loaded.update.lastCheckDate == nil)
     }
 
-    @Test("UpdateConfig persists autoCheckEnabled and lastCheckDate")
+    @Test("UpdateConfig persists autoCheckEnabled, lastCheckDate and lastAttemptDate")
     func updateConfigPersists() throws {
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("option1-upd-cfg-\(UUID().uuidString)")
         let fileURL = tempRoot.appendingPathComponent("config.json")
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
         let checkedAt = Date(timeIntervalSince1970: 1_765_000_000)
+        let attemptedAt = checkedAt.addingTimeInterval(5 * 60 * 60)
         var config = AppConfig.default
-        config.update = UpdateConfig(autoCheckEnabled: false, lastCheckDate: checkedAt)
+        config.update = UpdateConfig(autoCheckEnabled: false, lastCheckDate: checkedAt, lastAttemptDate: attemptedAt)
 
         let store = ConfigStore(fileURL: fileURL)
         try store.save(config)
         let loaded = store.load()
         #expect(loaded.update.autoCheckEnabled == false)
         #expect(loaded.update.lastCheckDate == checkedAt)
+        #expect(loaded.update.lastAttemptDate == attemptedAt)
+    }
+
+    @Test("UpdateConfig preserves the last successful check from legacy JSON")
+    func legacyUpdateConfigWithoutAttemptDate() throws {
+        let json = """
+        { "autoCheckEnabled": false, "lastCheckDate": 780000000 }
+        """
+        let update = try JSONDecoder().decode(UpdateConfig.self, from: Data(json.utf8))
+
+        #expect(update.autoCheckEnabled == false)
+        #expect(update.lastCheckDate == Date(timeIntervalSinceReferenceDate: 780_000_000))
+        #expect(update.lastAttemptDate == nil)
     }
 
     @Test("UIConfig defaults missing menuBarClickAction to openMainWindow while preserving explicit showQuickMenu")

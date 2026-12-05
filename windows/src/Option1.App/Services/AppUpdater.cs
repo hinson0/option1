@@ -85,35 +85,44 @@ internal sealed class AppUpdater : IDisposable
         SemanticVersion.TryParse(CurrentAssemblyVersionString)?.DisplayString ?? "dev";
 
     public void StartScheduledChecks(
-        Func<(bool Enabled, DateTimeOffset? LastCheckUtc)> policyProvider,
+        Func<(bool Enabled, DateTimeOffset? LastCheckUtc, DateTimeOffset? LastAttemptUtc)> policyProvider,
+        Action<DateTimeOffset> onAutoAttempt,
         Action<DateTimeOffset> onCheckSucceeded)
     {
         StopScheduledChecks();
         var cts = new CancellationTokenSource();
         _scheduleCts = cts;
+        var token = cts.Token;
 
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(5), cts.Token).ConfigureAwait(false);
-                while (!cts.Token.IsCancellationRequested)
+                await Task.Delay(TimeSpan.FromSeconds(5), token).ConfigureAwait(false);
+                while (!token.IsCancellationRequested)
                 {
                     var policy = policyProvider();
+                    var lastAttemptUtc = _lastAutoAttemptUtc;
+                    if (lastAttemptUtc is null || policy.LastAttemptUtc > lastAttemptUtc)
+                    {
+                        lastAttemptUtc = policy.LastAttemptUtc;
+                    }
                     if (!Status.IsBusy &&
                         UpdateInstallerPlan.ShouldPerformAutomaticCheck(
-                            policy.Enabled, policy.LastCheckUtc, DateTimeOffset.UtcNow, lastAttemptUtc: _lastAutoAttemptUtc))
+                            policy.Enabled, policy.LastCheckUtc, DateTimeOffset.UtcNow, lastAttemptUtc: lastAttemptUtc))
                     {
-                        _lastAutoAttemptUtc = DateTimeOffset.UtcNow;
-                        await PerformCheckAsync(userInitiated: false, onCheckSucceeded, cts.Token).ConfigureAwait(false);
+                        var attemptedAt = DateTimeOffset.UtcNow;
+                        _lastAutoAttemptUtc = attemptedAt;
+                        onAutoAttempt(attemptedAt);
+                        await PerformCheckAsync(userInitiated: false, onCheckSucceeded, token).ConfigureAwait(false);
                     }
-                    await Task.Delay(TimeSpan.FromMinutes(30), cts.Token).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMinutes(30), token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
             {
             }
-        }, cts.Token);
+        }, token);
     }
 
     public void StopScheduledChecks()

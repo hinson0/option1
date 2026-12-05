@@ -103,8 +103,14 @@ public partial class App : Application
         _updater.StartScheduledChecks(
             policyProvider: () =>
             {
-                var current = _viewModel?.Config ?? AppConfig.Default;
-                return (current.Update.AutoCheckEnabled, current.Update.LastCheckUtc);
+                var update = (_viewModel?.Config ?? AppConfig.Default).Update;
+                return (update.AutoCheckEnabled, update.LastCheckUtc, update.LastAttemptUtc);
+            },
+            onAutoAttempt: attemptedAt =>
+            {
+                // Wait for the UI-thread save before starting the background check.
+                Dispatcher.InvokeAsync(() => _viewModel?.RecordLastUpdateAttempt(attemptedAt))
+                    .Task.GetAwaiter().GetResult();
             },
             onCheckSucceeded: checkedAt => _viewModel?.RecordLastUpdateCheck(checkedAt));
 
