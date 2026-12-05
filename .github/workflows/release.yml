@@ -79,18 +79,95 @@ jobs:
           name: option1-dist
           path: .build/dist/*
 
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compute release version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+            $version = $tag.TrimStart('v')
+          } else {
+            $version = "2.0.${{ github.run_number }}"
+            $tag = "v$version"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Verify Option1.Core purity
+        shell: pwsh
+        run: |
+          $hits = Get-ChildItem -Path "windows/src/Option1.Core" -Recurse -Filter "*.cs" | Select-String -Pattern "using System\.Windows|PresentationFramework|WindowsBase" -SimpleMatch:$false
+          if ($hits) {
+            $hits
+            exit 1
+          }
+
+      - name: Run Windows Core unit tests
+        run: dotnet test windows/Option1.sln --configuration Release
+
+      - name: Publish Windows self-contained app
+        run: dotnet publish windows/src/Option1.App/Option1.App.csproj -c Release -r win-x64 --self-contained true -p:Version=${{ steps.meta.outputs.version }} -o windows/dist/app
+
+      - name: Build Windows Inno Setup installer
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) {
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) {
+              $iscc = $candidate
+            } else {
+              choco install innosetup -y --no-progress
+              $iscc = $candidate
+            }
+          }
+          & $iscc "/DAppVersion=${{ steps.meta.outputs.version }}" "/DSourceDir=..\dist\app" "/DOutputDir=..\dist\installer" windows/installer/option1.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows installer artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: option1-dist-windows
+          path: windows/dist/installer/*.exe
+
   publish-release:
-    needs: build-and-test
+    needs: [build-and-test, build-windows]
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     permissions:
       contents: write
     steps:
-      - name: Download release artifacts
+      - name: Download macOS release artifacts
         uses: actions/download-artifact@v4
         with:
           name: option1-dist
           path: .build/dist
+
+      - name: Download Windows release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: option1-dist-windows
+          path: .build/dist
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd .build/dist
+          rm -f SHA256SUMS.txt
+          shasum -a 256 option1-v* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
         env:
@@ -102,9 +179,9 @@ jobs:
           cat > "$NOTES_FILE" <<EOF
           ## option1 ${RELEASE_TAG}
 
-          Native macOS menu-bar utility for instant in-place translation and read-only selection cards via global hotkeys (\`⌥1\` / \`⌥2\`).
+          Lightweight desktop utility for instant in-place translation and read-only selection cards via global hotkeys (\`⌥1\` / \`⌥2\` on macOS, \`Ctrl+1\` / \`Ctrl+2\` on Windows).
 
-          ### Install
+          ### macOS Install
           1. Download \`option1-v${APP_VERSION}-macos-universal.dmg\` (or \`.zip\`).
           2. Drag \`option1.app\` into \`/Applications\` (or \`~/Applications\`).
           3. Because this release is ad-hoc signed (no Apple Developer ID), if macOS Gatekeeper blocks first launch, run:
@@ -112,6 +189,11 @@ jobs:
              xattr -cr /Applications/option1.app
              \`\`\`
           4. Grant **Accessibility** permission in **System Settings → Privacy & Security → Accessibility** and enter your DeepSeek API key in the main window.
+
+          ### Windows 10/11 (x64) Install
+          1. Download \`option1-v${APP_VERSION}-windows-x64-setup.exe\` and double-click to install (per-user install, no administrator elevation or extra runtime required).
+          2. Because the installer is unsigned, if Windows SmartScreen blocks the first run, click **More info (更多信息) → Run anyway (仍要运行)**.
+          3. Enter your DeepSeek API key in **大模型**, then press \`Ctrl+1\` / \`Ctrl+2\` (customizable in **快捷翻译**). Future updates install silently in-app.
           EOF
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
