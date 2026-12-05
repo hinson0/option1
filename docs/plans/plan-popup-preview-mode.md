@@ -81,11 +81,11 @@ Phase 3 (文档与全量回归)
 - [x] Windows WPF 编译验证通过（`dotnet build windows/src/Option1.App/Option1.App.csproj -p:EnableWindowsTargeting=true`）；Windows 真机 `Ctrl+3` 手动交互待人工实机验真
 
 ### Phase 3: 文档与全量回归
-- [ ] Task 9: 双语文档同步与全量回归核对
+- [x] Task 9: 双语文档同步与全量回归核对
 
 ### Checkpoint: Complete
-- [ ] 全部 9 个 Task 完成，双端核心单测与构建全部通过
-- [ ] 准备代码评审与打包发布
+- [x] 全部 9 个 Task 完成，双端核心单测与构建全部通过
+- [x] 准备代码评审与打包发布
 
 ## Risks and Mitigations
 

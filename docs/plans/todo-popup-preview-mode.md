@@ -224,13 +224,13 @@
 **Description:** 同步更新产品定位文档与中英文 README，补充第 3 个快捷键「浮窗对照模式」（macOS `⌥3` / Windows `Ctrl+3`）的功能说明、交互规则与设置指南，并在最终交付前复跑双端可执行的全部构建与单元测试。
 
 **Acceptance criteria:**
-- [ ] `PRODUCT.md`、`README.zh-CN.md`、`README.md` 均准确覆盖 `⌥3` / `Ctrl+3` 浮窗对照模式
-- [ ] 所有文档中的快捷键名称、默认风格与交互描述与双端实现完全一致
+- [x] `PRODUCT.md`、`README.zh-CN.md`、`README.md` 均准确覆盖 `⌥3` / `Ctrl+3` 浮窗对照模式
+- [x] 所有文档中的快捷键名称、默认风格与交互描述与双端实现完全一致
 
 **Verification:**
-- [ ] Tests pass: `swift test` 与 `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
-- [ ] Build succeeds: `swift build`
-- [ ] Manual check: 通读三份文档确认无遗漏旧描述
+- [x] Tests pass: `swift test` 与 `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
+- [x] Build succeeds: `swift build`
+- [x] Manual check: 通读三份文档确认无遗漏旧描述
 
 **Dependencies:** Task 4, Task 8
 
@@ -244,5 +244,5 @@
 ---
 
 ## Checkpoint: Complete
-- [ ] 全部 9 个 Task 验收通过
-- [ ] 双端核心测试与构建全绿，准备代码评审
+- [x] 全部 9 个 Task 验收通过
+- [x] 双端核心测试与构建全绿，准备代码评审
