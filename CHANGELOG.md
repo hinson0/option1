@@ -15,6 +15,9 @@ All notable changes to `option1` (formerly `smart1`) are documented in this file
 ### Changed
 - **macOS menu-bar click default**: Clicking the menu-bar icon now defaults to opening the lightweight quick menu for new installs (existing explicit `openMainWindow` preferences are preserved).
 
+### Fixed
+- **Prevent stray `"option1"` macOS tooltip popups**: Removed the native `NSStatusBarButton` tooltip (keeping dynamic VoiceOver `accessibilityDescription`) and deduplicated status-icon redraws so AppKit's `NSToolTipManager` no longer spawns orphaned `"option1"` tooltips at the mouse cursor after hotkeys or menu-bar clicks.
+
 ## [2.1.0] - 2026-12-03
 
 ### Added

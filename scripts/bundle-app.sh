@@ -8,7 +8,7 @@ BUILD_CONFIG="debug"
 INSTALL_MODE=false
 UNIVERSAL_MODE=false
 DIST_MODE=false
-APP_VERSION="2.1.0"
+APP_VERSION="2.2.0"
 BUILD_NUMBER="1"
 
 while [[ $# -gt 0 ]]; do

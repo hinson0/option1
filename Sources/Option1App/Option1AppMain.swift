@@ -6,6 +6,7 @@ import Option1Core
 @MainActor
 final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    private var lastStatusIconBusyState: Bool?
 
     private let configStore = ConfigStore()
     private let hotkeyManager = HotkeyManager()
@@ -71,6 +72,8 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
             button.action = #selector(handleStatusItemClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            // Keep toolTip nil to avoid macOS AppKit NSToolTipManager mispositioning NSStatusBarButton tooltips at cursor location.
+            button.toolTip = nil
         }
         self.statusItem = item
         updateStatusIcon(isTranslating: false)
@@ -213,10 +216,10 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateStatusIcon(isTranslating: Bool) {
+        guard lastStatusIconBusyState != isTranslating else { return }
         guard let button = statusItem?.button else { return }
-        let image = Self.makeStatusBarIcon(isTranslating: isTranslating)
-        button.image = image
-        button.toolTip = isTranslating ? "option1（翻译中…）" : "option1"
+        lastStatusIconBusyState = isTranslating
+        button.image = Self.makeStatusBarIcon(isTranslating: isTranslating)
     }
 
     private static func makeStatusBarIcon(isTranslating: Bool) -> NSImage {
@@ -256,7 +259,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "option1"
+        image.accessibilityDescription = isTranslating ? "option1（翻译中…）" : "option1"
         return image
     }
 }
