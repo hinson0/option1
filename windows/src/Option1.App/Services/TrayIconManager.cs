@@ -121,7 +121,7 @@ internal sealed class TrayIconManager : IDisposable
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuOpenMain, "打开 option1 设置…");
             if (!string.IsNullOrWhiteSpace(_availableUpdateTag))
             {
-                Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuUpdateAvailable, $"发现新版本 {_availableUpdateTag}…");
+                Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuUpdateAvailable, $"🟢 发现新版本 {_availableUpdateTag}…");
             }
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusColloquial, $"口语模式\t{_colloquialDisplay}");

@@ -104,7 +104,7 @@ internal sealed class AppUpdater : IDisposable
                     {
                         await PerformCheckAsync(userInitiated: false, onCheckSucceeded, cts.Token).ConfigureAwait(false);
                     }
-                    await Task.Delay(TimeSpan.FromHours(1), cts.Token).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMinutes(30), cts.Token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)

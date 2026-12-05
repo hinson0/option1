@@ -155,7 +155,7 @@
                                    FontSize="13.5"
                                    FontWeight="Medium"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="后台每 24 小时静默检查 GitHub Releases 正式版，不弹窗打扰。"
+                        <TextBlock Text="后台每 4 小时静默检查 GitHub Releases 正式版，不弹窗打扰。"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,3,0,0" />
