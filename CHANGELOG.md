@@ -2,6 +2,13 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.3.2] - 2026-12-05
+
+### Fixed
+- **Prevent floating translation cards from bringing the background settings window to the front on macOS**:
+  - Switched the floating translation card (`⌥3` popup preview and `⌥1`/`⌥2` read-only card) to a `.nonactivatingPanel` presented with `orderFrontRegardless()` instead of activating `NSApp`, so leaving the settings window open in the background no longer pops it over your active app when translating.
+  - Preserved text selection (`⌘C`), persona dropdown switching, and clean `Esc` dismissal (via a scoped `CGEventTap` that consumes bare `Esc` without leaking it to the underlying app or interfering with open menus/modified shortcuts), and removed the now-obsolete post-hide focus-return delay.
+
 ## [2.3.1] - 2026-12-05
 
 ### Changed
