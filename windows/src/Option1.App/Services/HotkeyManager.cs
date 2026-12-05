@@ -7,6 +7,7 @@ internal sealed class HotkeyManager : IDisposable
 {
     public const int ColloquialSlotId = 1;
     public const int PersonaSlotId = 2;
+    public const int PopupSlotId = 3;
 
     private readonly NativeMessageWindow _messageWindow;
     private HotkeyConfig _currentConfig = HotkeyConfig.Default;
@@ -14,6 +15,7 @@ internal sealed class HotkeyManager : IDisposable
 
     public event Action? ColloquialTriggered;
     public event Action? PersonaTriggered;
+    public event Action? PopupTriggered;
 
     public string? LastError { get; private set; }
 
@@ -34,7 +36,7 @@ internal sealed class HotkeyManager : IDisposable
             return null;
         }
 
-        var errors = new List<string>(2);
+        var errors = new List<string>(3);
         if (!RegisterSlot(ColloquialSlotId, config.Colloquial))
         {
             errors.Add($"口语快捷键 {config.Colloquial.CompactDisplayString} 注册失败（可能被其他软件占用）");
@@ -42,6 +44,10 @@ internal sealed class HotkeyManager : IDisposable
         if (!RegisterSlot(PersonaSlotId, config.Persona))
         {
             errors.Add($"风格快捷键 {config.Persona.CompactDisplayString} 注册失败（可能被其他软件占用）");
+        }
+        if (!RegisterSlot(PopupSlotId, config.Popup))
+        {
+            errors.Add($"浮窗对照快捷键 {config.Popup.CompactDisplayString} 注册失败（可能被其他软件占用）");
         }
 
         LastError = errors.Count == 0 ? null : string.Join("；", errors);
@@ -79,18 +85,23 @@ internal sealed class HotkeyManager : IDisposable
     {
         Win32Interop.UnregisterHotKey(_messageWindow.Handle, ColloquialSlotId);
         Win32Interop.UnregisterHotKey(_messageWindow.Handle, PersonaSlotId);
+        Win32Interop.UnregisterHotKey(_messageWindow.Handle, PopupSlotId);
     }
 
     private void OnHotkeyPressed(int id)
     {
         if (_suspended) return;
-        if (id == ColloquialSlotId)
+        switch (id)
         {
-            ColloquialTriggered?.Invoke();
-        }
-        else if (id == PersonaSlotId)
-        {
-            PersonaTriggered?.Invoke();
+            case ColloquialSlotId:
+                ColloquialTriggered?.Invoke();
+                break;
+            case PersonaSlotId:
+                PersonaTriggered?.Invoke();
+                break;
+            case PopupSlotId:
+                PopupTriggered?.Invoke();
+                break;
         }
     }
 

@@ -117,6 +117,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public HotkeyBinding ColloquialBinding => _config.Hotkeys.Colloquial;
     public HotkeyBinding PersonaBinding => _config.Hotkeys.Persona;
+    public HotkeyBinding PopupBinding => _config.Hotkeys.Popup;
 
     public TranslationDirection Direction
     {
@@ -277,7 +278,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void CommitColloquialHotkey(HotkeyBinding candidate)
     {
-        var err = candidate.Validate(_config.Hotkeys.Persona);
+        var err = candidate.Validate(new[] { _config.Hotkeys.Persona, _config.Hotkeys.Popup });
         if (err is not null)
         {
             HotkeyError = err.Value.Message();
@@ -289,7 +290,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void CommitPersonaHotkey(HotkeyBinding candidate)
     {
-        var err = candidate.Validate(_config.Hotkeys.Colloquial);
+        var err = candidate.Validate(new[] { _config.Hotkeys.Colloquial, _config.Hotkeys.Popup });
         if (err is not null)
         {
             HotkeyError = err.Value.Message();
@@ -299,8 +300,21 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UpdateConfig(_config with { Hotkeys = _config.Hotkeys with { Persona = candidate } });
     }
 
+    public void CommitPopupHotkey(HotkeyBinding candidate)
+    {
+        var err = candidate.Validate(new[] { _config.Hotkeys.Colloquial, _config.Hotkeys.Persona });
+        if (err is not null)
+        {
+            HotkeyError = err.Value.Message();
+            return;
+        }
+        HotkeyError = null;
+        UpdateConfig(_config with { Hotkeys = _config.Hotkeys with { Popup = candidate } });
+    }
+
     public void ResetColloquialHotkey() => CommitColloquialHotkey(HotkeyBinding.DefaultColloquial);
     public void ResetPersonaHotkey() => CommitPersonaHotkey(HotkeyBinding.DefaultPersona);
+    public void ResetPopupHotkey() => CommitPopupHotkey(HotkeyBinding.DefaultPopup);
 
     public void ResetActivePrompt()
     {
@@ -389,6 +403,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _onConfigChanged(next);
         OnPropertyChanged(nameof(ColloquialBinding));
         OnPropertyChanged(nameof(PersonaBinding));
+        OnPropertyChanged(nameof(PopupBinding));
         OnPropertyChanged(nameof(Direction));
         OnPropertyChanged(nameof(ShowCardOnReadOnly));
         OnPropertyChanged(nameof(Appearance));

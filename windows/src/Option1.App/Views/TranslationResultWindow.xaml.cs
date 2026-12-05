@@ -53,6 +53,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
             _translatedText = payload.TranslatedText;
             _direction = payload.Direction;
 
+            CardTitleText.Text = payload.Presentation == TranslationPresentation.ResultCard ? "浮窗对照译文" : "只读选区译文";
             HotkeyBadgeText.Text = payload.HotkeyDisplay;
             TranslatedTextBox.Text = payload.TranslatedText;
             TranslatedTextBox.Visibility = Visibility.Visible;

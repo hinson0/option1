@@ -12,12 +12,15 @@ internal sealed class TrayIconManager : IDisposable
     private const uint MenuStatusColloquial = 1003;
     private const uint MenuStatusPersona = 1004;
     private const uint MenuQuit = 1005;
+    private const uint MenuStatusPopup = 1006;
+    private const uint NifShowTip = 0x00000080;
 
     private readonly NativeMessageWindow _messageWindow;
     private nint _hIcon;
     private bool _added;
     private string _colloquialDisplay = "Ctrl+1";
     private string _personaDisplay = "Ctrl+2";
+    private string _popupDisplay = "Ctrl+3";
     private string _personaLabel = "计算机";
     private string? _availableUpdateTag;
     private bool _isBusy;
@@ -39,10 +42,11 @@ internal sealed class TrayIconManager : IDisposable
         RegisterTrayIcon();
     }
 
-    public void UpdateState(string colloquialHotkey, string personaHotkey, string personaLabel, string? availableUpdateTag, bool isBusy)
+    public void UpdateState(string colloquialHotkey, string personaHotkey, string popupHotkey, string personaLabel, string? availableUpdateTag, bool isBusy)
     {
         _colloquialDisplay = colloquialHotkey;
         _personaDisplay = personaHotkey;
+        _popupDisplay = popupHotkey;
         _personaLabel = personaLabel;
         _availableUpdateTag = availableUpdateTag;
         _isBusy = isBusy;
@@ -71,7 +75,7 @@ internal sealed class TrayIconManager : IDisposable
     {
         if (_added) return;
         var data = CreateNotifyData();
-        data.uFlags = Win32Interop.NifMessage | Win32Interop.NifTip | (_hIcon != 0 ? Win32Interop.NifIcon : 0u);
+        data.uFlags = Win32Interop.NifMessage | Win32Interop.NifTip | NifShowTip | (_hIcon != 0 ? Win32Interop.NifIcon : 0u);
         data.uCallbackMessage = Win32Interop.WmAppTray;
         data.hIcon = _hIcon;
         data.szTip = BuildTooltipText();
@@ -88,7 +92,7 @@ internal sealed class TrayIconManager : IDisposable
     {
         if (!_added) return;
         var data = CreateNotifyData();
-        data.uFlags = Win32Interop.NifTip;
+        data.uFlags = Win32Interop.NifTip | NifShowTip;
         data.szTip = BuildTooltipText();
         Win32Interop.Shell_NotifyIconW(Win32Interop.NimModify, ref data);
     }
@@ -97,7 +101,7 @@ internal sealed class TrayIconManager : IDisposable
     {
         var baseTip = _isBusy
             ? "option1 · 正在翻译…"
-            : $"option1 · {_colloquialDisplay} / {_personaDisplay} ({_personaLabel})";
+            : $"option1 · {_colloquialDisplay} / {_personaDisplay} ({_personaLabel}) / 浮窗 {_popupDisplay}";
         return baseTip.Length > 120 ? baseTip[..120] : baseTip;
     }
 
@@ -123,6 +127,7 @@ internal sealed class TrayIconManager : IDisposable
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusColloquial, $"口语模式\t{_colloquialDisplay}");
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusPersona, $"风格（{_personaLabel}）\t{_personaDisplay}");
+            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusPopup, $"浮窗对照（{_personaLabel}）\t{_popupDisplay}");
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuQuit, "退出 option1");
 

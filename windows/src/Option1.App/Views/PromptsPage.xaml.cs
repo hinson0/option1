@@ -70,7 +70,7 @@ public partial class PromptsPage : UserControl
         if (_vm is null) return;
         _syncing = true;
 
-        ActiveBadgeText.Text = $"{_vm.PersonaBinding.CompactDisplayString} 生效中";
+        ActiveBadgeText.Text = $"{_vm.PersonaBinding.CompactDisplayString} / {_vm.PopupBinding.CompactDisplayString} 生效中";
         EditorTitleText.Text = $"{_vm.ActivePersonaDisplayName} · 提示词指令";
 
         if (PromptEditorBox.Text != _vm.ActivePromptText)

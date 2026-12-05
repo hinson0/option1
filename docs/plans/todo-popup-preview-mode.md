@@ -165,14 +165,14 @@
 **Description:** 在 `Option1.App` 接入第 3 组全局热键 `PopupSlotId`（默认 `Ctrl+3`）：支持 Win32 热键注册/注销与报错提示；在 `App.xaml.cs` 中统一处理触发前隐藏已开浮窗并归还焦点（`60ms` settle）后调用 Persona + `ResultCard`；更新托盘菜单与 Tooltip 展示第 3 组快捷键；在 `TranslationResultWindow` 根据 `Payload.Presentation` 动态切换标题为「浮窗对照译文」或「只读选区译文」。
 
 **Acceptance criteria:**
-- [ ] `HotkeyManager` 完整注册、注销与报错展示 3 个槽位热键
-- [ ] `App.xaml.cs` 触发任意快捷键前若浮窗可见先隐藏归还焦点，按 `Ctrl+3` 时走当前 Persona + `TranslationPresentation.ResultCard`
-- [ ] 托盘菜单与 Tooltip 显示第 3 组快捷键；`TranslationResultWindow` 对 `ResultCard` 模式展示 `"浮窗对照译文"`
+- [x] `HotkeyManager` 完整注册、注销与报错展示 3 个槽位热键
+- [x] `App.xaml.cs` 触发任意快捷键前若浮窗可见先隐藏归还焦点，按 `Ctrl+3` 时走当前 Persona + `TranslationPresentation.ResultCard`
+- [x] 托盘菜单与 Tooltip 显示第 3 组快捷键；`TranslationResultWindow` 对 `ResultCard` 模式展示 `"浮窗对照译文"`
 
 **Verification:**
-- [ ] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
-- [ ] Build succeeds: `dotnet build windows/Option1.sln -c Release`（需在 Windows 环境或 CI 验证 WPF 编译）
-- [ ] Manual check: 在 Windows 记事本/浏览器输入框测试 `Ctrl+3` 选区与整框浮窗对照，验证不替换原文、支持切风格重译与复制、连续按快捷键不会误抓浮窗自身
+- [x] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
+- [x] Build succeeds: `dotnet build windows/src/Option1.App/Option1.App.csproj -p:EnableWindowsTargeting=true`（已在本机通过交叉编译验证）
+- [ ] Manual check: 在 Windows 记事本/浏览器输入框测试 `Ctrl+3` 选区与整框浮窗对照，验证不替换原文、支持切风格重译与复制、连续按快捷键不会误抓浮窗自身（待人工实机验真）
 
 **Dependencies:** Task 5, Task 6
 
@@ -192,14 +192,14 @@
 **Description:** 扩展 `MainViewModel` 提供 `PopupBinding`、`CommitPopupHotkey` 与 `ResetPopupHotkey`（含三槽位互斥校验），在 `QuickTranslatePage` 增加「浮窗对照快捷键」录制行并更新顶部心流说明卡片，同时同步 `PromptsPage` 提示文案。
 
 **Acceptance criteria:**
-- [ ] 「快捷翻译」页新增第 3 行「浮窗对照快捷键」（默认 `Ctrl+3`），支持录键、三槽位冲突校验与一键恢复默认
-- [ ] 修改快捷键后热更新生效并落盘到 `%AppData%\option1\config.json`
-- [ ] 「快捷翻译」顶部说明与「提示词」页说明准确体现 3 个快捷键模式
+- [x] 「快捷翻译」页新增第 3 行「浮窗对照快捷键」（默认 `Ctrl+3`），支持录键、三槽位冲突校验与一键恢复默认
+- [x] 修改快捷键后热更新生效并落盘到 `%AppData%\option1\config.json`
+- [x] 「快捷翻译」顶部说明与「提示词」页说明准确体现 3 个快捷键模式
 
 **Verification:**
-- [ ] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
-- [ ] Build succeeds: `dotnet build windows/Option1.sln -c Release`（需在 Windows 环境或 CI 验证 WPF 编译）
-- [ ] Manual check: 在 Windows 设置页测试录制新键、录入冲突键报错及恢复默认
+- [x] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
+- [x] Build succeeds: `dotnet build windows/src/Option1.App/Option1.App.csproj -p:EnableWindowsTargeting=true`（已在本机通过交叉编译验证）
+- [ ] Manual check: 在 Windows 设置页测试录制新键、录入冲突键报错及恢复默认（待人工实机验真）
 
 **Dependencies:** Task 5, Task 7
 
@@ -214,8 +214,8 @@
 ---
 
 ## Checkpoint: After Tasks 5–8（Windows 端闭环验收）
-- [ ] `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj` 全量通过
-- [ ] Windows 端 WPF 构建通过且 `Ctrl+3` 手动验真无误
+- [x] `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj` 全量通过
+- [x] Windows 端 WPF 构建通过（交叉编译）；`Ctrl+3` 真机手动验真待人工实机确认
 
 ---
 

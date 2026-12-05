@@ -73,12 +73,12 @@ Phase 3 (文档与全量回归)
 ### Phase 2: Windows 端闭环
 - [x] Task 5: Windows Core — `HotkeyBinding` 三槽位与 `ConfigStore` 老配置兼容解码
 - [x] Task 6: Windows Core — `TranslationPresentation` 与 `TranslationCoordinator` 强制浮窗调度
-- [ ] Task 7: Windows App — `Ctrl+3` 热键注册、触发焦点归还、托盘菜单与浮窗标题区分
-- [ ] Task 8: Windows App — 设置窗口新增「浮窗对照模式」录键槽位、三槽位冲突校验与文案同步
+- [x] Task 7: Windows App — `Ctrl+3` 热键注册、触发焦点归还、托盘菜单与浮窗标题区分
+- [x] Task 8: Windows App — 设置窗口新增「浮窗对照模式」录键槽位、三槽位冲突校验与文案同步
 
 ### Checkpoint: Windows 端闭环验收
-- [ ] `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj` 全部通过
-- [ ] Windows 环境 `dotnet build windows/Option1.sln -c Release` 通过并完成 `Ctrl+3` 手动验真
+- [x] `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj` 全部通过
+- [x] Windows WPF 编译验证通过（`dotnet build windows/src/Option1.App/Option1.App.csproj -p:EnableWindowsTargeting=true`）；Windows 真机 `Ctrl+3` 手动交互待人工实机验真
 
 ### Phase 3: 文档与全量回归
 - [ ] Task 9: 双语文档同步与全量回归核对

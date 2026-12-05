@@ -26,6 +26,8 @@ public partial class App : Application
     private ConfigStore? _configStore;
     private TranslationClient? _translator;
     private AppConfig? _lastAppliedConfig;
+    private Task _resultWindowFocusRestored = Task.CompletedTask;
+    private int _hotkeyTriggerVersion;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -132,6 +134,7 @@ public partial class App : Application
 
         _hotkeyManager.ColloquialTriggered += TriggerColloquial;
         _hotkeyManager.PersonaTriggered += TriggerPersona;
+        _hotkeyManager.PopupTriggered += TriggerPopup;
 
         _statusHud.BusyStateChanged += busy =>
         {
@@ -139,24 +142,61 @@ public partial class App : Application
             _trayIcon?.UpdateState(
                 cfg.Hotkeys.Colloquial.CompactDisplayString,
                 cfg.Hotkeys.Persona.CompactDisplayString,
+                cfg.Hotkeys.Popup.CompactDisplayString,
                 _viewModel?.ActivePersonaDisplayName ?? "计算机",
                 _updater?.Status.AvailableRelease?.Version.DisplayString,
                 busy);
         };
     }
 
-    private void TriggerColloquial()
+    private async void TriggerColloquial()
     {
-        if (_coordinator is null || _viewModel is null) return;
-        var cfg = _viewModel.Config;
-        _ = _coordinator.TriggerAsync(cfg.Persona.ResolvedColloquialMode, cfg);
+        if (_viewModel is null) return;
+        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedColloquialMode, TranslationPresentation.Auto);
     }
 
-    private void TriggerPersona()
+    private async void TriggerPersona()
+    {
+        if (_viewModel is null) return;
+        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedMode, TranslationPresentation.Auto);
+    }
+
+    private async void TriggerPopup()
+    {
+        if (_viewModel is null) return;
+        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedMode, TranslationPresentation.ResultCard);
+    }
+
+    private async Task TriggerTranslationAsync(TranslationMode mode, TranslationPresentation presentation)
     {
         if (_coordinator is null || _viewModel is null) return;
         var cfg = _viewModel.Config;
-        _ = _coordinator.TriggerAsync(cfg.Persona.ResolvedMode, cfg);
+        var triggerVersion = ++_hotkeyTriggerVersion;
+
+        try
+        {
+            // A hotkey pressed while focus is being restored shares the existing wait.
+            if (_resultWindowFocusRestored.IsCompleted)
+            {
+                _resultWindowFocusRestored = _resultWindow is { IsVisible: true } resultWindow
+                    ? RestoreHostFocusAsync(resultWindow)
+                    : Task.CompletedTask;
+            }
+            await _resultWindowFocusRestored;
+            if (triggerVersion != _hotkeyTriggerVersion) return;
+
+            await _coordinator.TriggerAsync(mode, cfg, presentation: presentation);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Translation hotkey failed: {0}", ex);
+        }
+
+        static async Task RestoreHostFocusAsync(TranslationResultWindow resultWindow)
+        {
+            await resultWindow.HideAsync();
+            await Task.Delay(60);
+        }
     }
 
     private async Task<(string Translated, double ElapsedSeconds, string ModelName)> RetranslateInCardAsync(
@@ -227,6 +267,7 @@ public partial class App : Application
             _trayIcon?.UpdateState(
                 cfg.Hotkeys.Colloquial.CompactDisplayString,
                 cfg.Hotkeys.Persona.CompactDisplayString,
+                cfg.Hotkeys.Popup.CompactDisplayString,
                 nextLabel,
                 _updater?.Status.AvailableRelease?.Version.DisplayString,
                 isBusy: false);
@@ -267,6 +308,7 @@ public partial class App : Application
             _trayIcon?.UpdateState(
                 cfg.Hotkeys.Colloquial.CompactDisplayString,
                 cfg.Hotkeys.Persona.CompactDisplayString,
+                cfg.Hotkeys.Popup.CompactDisplayString,
                 _viewModel.ActivePersonaDisplayName,
                 status.AvailableRelease?.Version.DisplayString,
                 isBusy: false);

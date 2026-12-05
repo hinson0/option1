@@ -20,6 +20,7 @@ public partial class QuickTranslatePage : UserControl
 
         ColloquialRecorder.DefaultBinding = HotkeyBinding.DefaultColloquial;
         PersonaRecorder.DefaultBinding = HotkeyBinding.DefaultPersona;
+        PopupRecorder.DefaultBinding = HotkeyBinding.DefaultPopup;
 
         ColloquialRecorder.RecordingStarted += () => _vm?.SuspendHotkeys();
         ColloquialRecorder.RecordingEnded += () => _vm?.ResumeHotkeys();
@@ -30,6 +31,11 @@ public partial class QuickTranslatePage : UserControl
         PersonaRecorder.RecordingEnded += () => _vm?.ResumeHotkeys();
         PersonaRecorder.HotkeyCommitted += binding => _vm?.CommitPersonaHotkey(binding);
         PersonaRecorder.ResetRequested += () => _vm?.ResetPersonaHotkey();
+
+        PopupRecorder.RecordingStarted += () => _vm?.SuspendHotkeys();
+        PopupRecorder.RecordingEnded += () => _vm?.ResumeHotkeys();
+        PopupRecorder.HotkeyCommitted += binding => _vm?.CommitPopupHotkey(binding);
+        PopupRecorder.ResetRequested += () => _vm?.ResetPopupHotkey();
     }
 
     internal void Bind(MainViewModel vm)
@@ -52,7 +58,9 @@ public partial class QuickTranslatePage : UserControl
 
         ColloquialRecorder.Binding = _vm.ColloquialBinding;
         PersonaRecorder.Binding = _vm.PersonaBinding;
+        PopupRecorder.Binding = _vm.PopupBinding;
         EditableDemoTitle.Text = $"输入框按 {_vm.ColloquialBinding.CompactDisplayString} / {_vm.PersonaBinding.CompactDisplayString}";
+        PopupDemoTitle.Text = $"浮窗对照按 {_vm.PopupBinding.CompactDisplayString}";
         PersonaRowTitle.Text = $"风格预设快捷键（当前：{_vm.ActivePersonaDisplayName}）";
         ReadOnlyCardToggle.IsChecked = _vm.ShowCardOnReadOnly;
 
