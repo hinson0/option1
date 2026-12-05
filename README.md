@@ -10,6 +10,8 @@ Select Chinese text in an editable field and press the translation shortcut. `op
 
 https://github.com/user-attachments/assets/2dc89158-8137-4839-a73f-5f7606e90b58
 
+See the [macOS screenshots](./README.zh-CN.md#%E7%95%8C%E9%9D%A2%E6%88%AA%E5%9B%BE).
+
 ## Features
 
 - **Unified `⌥1` / `⌥2` Workflow (No Intrusive Hover Popups)**:

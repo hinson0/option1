@@ -10,6 +10,20 @@
 
 https://github.com/user-attachments/assets/47bbd30c-5c8d-4c80-a568-ee81afc8b2dc
 
+## 界面截图
+
+### 快捷翻译与全局快捷键
+
+![快捷翻译与全局快捷键](./docs/screenshots/quick-translation.png)
+
+### 翻译风格与提示词编辑
+
+![翻译风格与提示词编辑](./docs/screenshots/persona-prompts.png)
+
+### 菜单栏中的翻译风格切换
+
+![菜单栏中的翻译风格切换](./docs/screenshots/menu-bar.png)
+
 ## 核心特性
 
 - **极简 `⌥1` / `⌥2` 统一交互（零烦人自动划词弹窗）**：
