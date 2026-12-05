@@ -1,0 +1,113 @@
+<UserControl x:Class="Option1.App.Views.ModelPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <!-- API Config Card -->
+        <Border Style="{StaticResource Option1CardBorder}">
+            <StackPanel>
+                <TextBlock Text="OpenAI 兼容接口"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           Margin="18,14,18,10" />
+
+                <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
+
+                <!-- API Key -->
+                <StackPanel Margin="18,14">
+                    <TextBlock Text="API Key"
+                               FontSize="13.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock x:Name="EnvKeyHintText"
+                               Text="留空时若使用 DeepSeek 官方地址，将自动读取系统环境变量 DEEPSEEK_API_KEY。"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="0,3,0,8" />
+                    <Border Background="{DynamicResource PreviewWellBrush}"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <PasswordBox x:Name="ApiKeyBox"
+                                     Background="Transparent"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                     BorderThickness="0"
+                                     Padding="10,7"
+                                     FontFamily="Consolas, Segoe UI"
+                                     FontSize="12.5"
+                                     PasswordChanged="OnApiKeyPasswordChanged" />
+                    </Border>
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
+
+                <!-- Base URL -->
+                <StackPanel Margin="18,14">
+                    <TextBlock Text="Base URL"
+                               FontSize="13.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="默认 https://api.deepseek.com/v1，也支持兼容 OpenAI 格式的 HTTPS 或本地代理。"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="0,3,0,8" />
+                    <TextBox x:Name="BaseUrlBox"
+                             Style="{StaticResource Option1TextBox}"
+                             TextChanged="OnBaseUrlTextChanged" />
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
+
+                <!-- Model -->
+                <StackPanel Margin="18,14">
+                    <TextBlock Text="模型名称（Model）"
+                               FontSize="13.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="默认 deepseek-chat。"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Margin="0,3,0,8" />
+                    <TextBox x:Name="ModelBox"
+                             Style="{StaticResource Option1TextBox}"
+                             TextChanged="OnModelTextChanged" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Test Connection Card -->
+        <Border Style="{StaticResource Option1CardBorder}" Padding="18,14">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                        <TextBlock Text="连接测试"
+                                   FontSize="13.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="发送一条轻量试译请求验证 Key、地址与模型是否可用。"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,3,0,0" />
+                    </StackPanel>
+                    <Button x:Name="TestConnectionButton"
+                            Grid.Column="1"
+                            Content="测试连接"
+                            Style="{StaticResource Option1PrimaryButton}"
+                            VerticalAlignment="Center"
+                            Click="OnTestConnectionClick" />
+                </Grid>
+
+                <TextBlock x:Name="TestResultText"
+                           Visibility="Collapsed"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Margin="0,10,0,0" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,102 @@
+using Option1.App.Native;
+using Option1.Core;
+
+namespace Option1.App.Services;
+
+internal sealed class HotkeyManager : IDisposable
+{
+    public const int ColloquialSlotId = 1;
+    public const int PersonaSlotId = 2;
+
+    private readonly NativeMessageWindow _messageWindow;
+    private HotkeyConfig _currentConfig = HotkeyConfig.Default;
+    private bool _suspended;
+
+    public event Action? ColloquialTriggered;
+    public event Action? PersonaTriggered;
+
+    public string? LastError { get; private set; }
+
+    public HotkeyManager(NativeMessageWindow messageWindow)
+    {
+        _messageWindow = messageWindow;
+        _messageWindow.HotkeyPressed += OnHotkeyPressed;
+    }
+
+    public string? Apply(HotkeyConfig config)
+    {
+        _currentConfig = config;
+        UnregisterAll();
+
+        if (_suspended)
+        {
+            LastError = null;
+            return null;
+        }
+
+        var errors = new List<string>(2);
+        if (!RegisterSlot(ColloquialSlotId, config.Colloquial))
+        {
+            errors.Add($"口语快捷键 {config.Colloquial.CompactDisplayString} 注册失败（可能被其他软件占用）");
+        }
+        if (!RegisterSlot(PersonaSlotId, config.Persona))
+        {
+            errors.Add($"风格快捷键 {config.Persona.CompactDisplayString} 注册失败（可能被其他软件占用）");
+        }
+
+        LastError = errors.Count == 0 ? null : string.Join("；", errors);
+        return LastError;
+    }
+
+    public void Suspend()
+    {
+        if (_suspended) return;
+        _suspended = true;
+        UnregisterAll();
+    }
+
+    public string? Resume()
+    {
+        if (!_suspended) return LastError;
+        _suspended = false;
+        return Apply(_currentConfig);
+    }
+
+    private bool RegisterSlot(int id, HotkeyBinding binding)
+    {
+        if (binding.Validate() is not null)
+        {
+            return false;
+        }
+        return Win32Interop.RegisterHotKey(
+            _messageWindow.Handle,
+            id,
+            binding.Modifiers.Win32FlagsWithNoRepeat(),
+            binding.VirtualKeyCode);
+    }
+
+    private void UnregisterAll()
+    {
+        Win32Interop.UnregisterHotKey(_messageWindow.Handle, ColloquialSlotId);
+        Win32Interop.UnregisterHotKey(_messageWindow.Handle, PersonaSlotId);
+    }
+
+    private void OnHotkeyPressed(int id)
+    {
+        if (_suspended) return;
+        if (id == ColloquialSlotId)
+        {
+            ColloquialTriggered?.Invoke();
+        }
+        else if (id == PersonaSlotId)
+        {
+            PersonaTriggered?.Invoke();
+        }
+    }
+
+    public void Dispose()
+    {
+        _messageWindow.HotkeyPressed -= OnHotkeyPressed;
+        UnregisterAll();
+    }
+}
