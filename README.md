@@ -10,10 +10,6 @@ Select Chinese text in an editable field and press the translation shortcut. `op
 
 https://github.com/user-attachments/assets/2dc89158-8137-4839-a73f-5f7606e90b58
 
-Type in Chinese in WeChat and press **⌥1** (the default shortcut). `option1` replaces the text with conversational English in the same input box.
-
-https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
-
 ## Features
 
 - **Unified `⌥1` / `⌥2` Workflow (No Intrusive Hover Popups)**:

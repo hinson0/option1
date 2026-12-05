@@ -10,10 +10,6 @@
 
 https://github.com/user-attachments/assets/47bbd30c-5c8d-4c80-a568-ee81afc8b2dc
 
-在微信输入中文，按默认快捷键 **⌥1**，option1 就会在同一个输入框里把中文替换成口语化英文。
-
-https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
-
 ## 核心特性
 
 - **极简 `⌥1` / `⌥2` 统一交互（零烦人自动划词弹窗）**：
