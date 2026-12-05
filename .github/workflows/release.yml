@@ -179,7 +179,7 @@ jobs:
           cat > "$NOTES_FILE" <<EOF
           ## option1 ${RELEASE_TAG}
 
-          Lightweight desktop utility for instant in-place translation and read-only selection cards via global hotkeys (\`⌥1\` / \`⌥2\` on macOS, \`Ctrl+1\` / \`Ctrl+2\` on Windows).
+          Lightweight desktop utility for instant in-place translation, read-only selection cards, and non-destructive popup preview mode via global hotkeys (\`⌥1\` / \`⌥2\` / \`⌥3\` on macOS, \`Ctrl+1\` / \`Ctrl+2\` / \`Ctrl+3\` on Windows).
 
           ### macOS Install
           1. Download \`option1-v${APP_VERSION}-macos-universal.dmg\` (or \`.zip\`).
@@ -193,7 +193,7 @@ jobs:
           ### Windows 10/11 (x64) Install
           1. Download \`option1-v${APP_VERSION}-windows-x64-setup.exe\` and double-click to install (per-user install, no administrator elevation or extra runtime required).
           2. Because the installer is unsigned, if Windows SmartScreen blocks the first run, click **More info (更多信息) → Run anyway (仍要运行)**.
-          3. Enter your DeepSeek API key in **大模型**, then press \`Ctrl+1\` / \`Ctrl+2\` (customizable in **快捷翻译**). Future updates install silently in-app.
+          3. Enter your DeepSeek API key in **大模型**, then press \`Ctrl+1\` / \`Ctrl+2\` for in-place translation or \`Ctrl+3\` for popup preview mode (customizable in **快捷翻译**). Future updates install silently in-app.
           EOF
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

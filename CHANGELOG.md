@@ -2,6 +2,19 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.3.0] - 2026-12-05
+
+### Added
+- **Popup Preview Mode across macOS (`⌥3`) and Windows (`Ctrl+3`)**:
+  - Translates the current selection (including read-only text) or falls back to the entire input field when nothing is selected, using the active Persona style (same as `⌥2` / `Ctrl+2`).
+  - Never replaces text in place — always opens the floating **「浮窗对照译文」** card so you can compare against the original text, switch styles to retranslate, and click **Copy** when ready without polluting the clipboard beforehand.
+  - Added the 3rd customizable global shortcut slot in **Quick Translation** settings with 3-slot conflict checking, per-slot reset, tray/menu-bar visibility, and lossless upgrade from legacy 2-slot configurations.
+
+### Fixed
+- **Safer hotkey registration & rapid re-trigger handling**:
+  - Preserves working custom shortcuts on macOS startup if another slot conflicts on upgrade, opens settings when startup registration reports an error, and reports duplicate-slot conflicts distinctly on both platforms.
+  - Coalesces rapid consecutive hotkey presses while the floating result card is returning focus on macOS and Windows so stale triggers never overwrite newer ones or capture the popup itself.
+
 ## [2.2.0] - 2026-12-05
 
 ### Added
