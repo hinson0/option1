@@ -6,6 +6,10 @@
 
 ## 演示视频
 
+在可编辑输入框里选中中文，按下翻译快捷键，`option1` 会在原地把选中的内容替换成英文。
+
+https://github.com/user-attachments/assets/47bbd30c-5c8d-4c80-a568-ee81afc8b2dc
+
 在微信输入中文，按默认快捷键 **⌥1**，option1 就会在同一个输入框里把中文替换成口语化英文。
 
 https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
