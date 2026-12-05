@@ -46,13 +46,19 @@
                     <Button x:Name="NavGeneral" Style="{StaticResource Option1NavButton}" Margin="0,0,0,4" Click="OnNavGeneralClick">
                         <Grid Width="158">
                             <TextBlock Text="通用与外观" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                            <Ellipse x:Name="UpdateDot"
-                                     Width="7"
-                                     Height="7"
-                                     Fill="{DynamicResource AccentInkBrush}"
-                                     HorizontalAlignment="Right"
-                                     VerticalAlignment="Center"
-                                     Visibility="Collapsed" />
+                            <Border x:Name="UpdateBadge"
+                                    Background="{DynamicResource StatusGreenSoftBrush}"
+                                    CornerRadius="9"
+                                    Padding="6,2"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                                <TextBlock Text="新版"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource StatusGreenTextBrush}"
+                                           VerticalAlignment="Center" />
+                            </Border>
                         </Grid>
                     </Button>
                 </StackPanel>

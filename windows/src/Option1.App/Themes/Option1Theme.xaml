@@ -17,6 +17,7 @@
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#262563EB" />
     <SolidColorBrush x:Key="StatusGreenTextBrush" Color="#32D583" />
     <SolidColorBrush x:Key="StatusGreenFillBrush" Color="#15803D" />
+    <SolidColorBrush x:Key="StatusGreenSoftBrush" Color="#2432D583" />
     <SolidColorBrush x:Key="StatusAmberBrush" Color="#F59E0B" />
     <SolidColorBrush x:Key="StatusRedBrush" Color="#F87171" />
 

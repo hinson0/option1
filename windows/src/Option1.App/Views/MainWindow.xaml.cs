@@ -75,7 +75,9 @@ public partial class MainWindow : Window
         StyleNavButton(NavModel, _vm.SelectedTab == SettingsTab.Model);
         StyleNavButton(NavGeneral, _vm.SelectedTab == SettingsTab.General);
 
-        UpdateDot.Visibility = _vm.HasUpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBadge.Visibility = _vm.HasUpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
+        System.Windows.Automation.AutomationProperties.SetName(
+            NavGeneral, _vm.HasUpdateAvailable ? "通用与外观，有可用新版本" : "通用与外观");
         StatusAnchorText.Text = _vm.ReadinessLabel;
         StatusDot.SetResourceReference(
             System.Windows.Shapes.Shape.FillProperty,

@@ -45,6 +45,7 @@ internal static class ThemeManager
             SetBrush(res, "AccentSoftBrush", "#262563EB");
             SetBrush(res, "StatusGreenTextBrush", "#32D583");
             SetBrush(res, "StatusGreenFillBrush", "#15803D");
+            SetBrush(res, "StatusGreenSoftBrush", "#2432D583");
             SetBrush(res, "StatusAmberBrush", "#F59E0B");
             SetBrush(res, "StatusRedBrush", "#F87171");
         }
@@ -66,6 +67,7 @@ internal static class ThemeManager
             SetBrush(res, "AccentSoftBrush", "#1F1D4ED8");
             SetBrush(res, "StatusGreenTextBrush", "#15803D");
             SetBrush(res, "StatusGreenFillBrush", "#15803D");
+            SetBrush(res, "StatusGreenSoftBrush", "#1F15803D");
             SetBrush(res, "StatusAmberBrush", "#B45309");
             SetBrush(res, "StatusRedBrush", "#DC2626");
         }
