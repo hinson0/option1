@@ -2,7 +2,7 @@
 
 > [English](./README.md) | **简体中文**
 
-`option1`（原名 `smart1`）是一个原生 Swift 编写的 macOS 轻量菜单栏工具（空闲物理内存约 14 MB、无 Dock 图标、零第三方依赖）：把一切翻译交互收口在全局快捷键 **`⌥1` / `⌥2`** 上——在可编辑输入框直接原地替换，在网页、PDF 等只读区域选中文字按同一快捷键即刻弹出轻量译文浮卡。
+`option1` 是一个原生 Swift 编写的 macOS 轻量菜单栏工具（空闲物理内存约 14 MB、无 Dock 图标、零第三方依赖）：把一切翻译交互收口在全局快捷键 **`⌥1` / `⌥2`** 上——在可编辑输入框直接原地替换，在网页、PDF 等只读区域选中文字按同一快捷键即刻弹出轻量译文浮卡。
 
 ## 演示视频
 
@@ -28,7 +28,7 @@ https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
   - 深曜石不抢焦药丸 HUD（支持底部居中或跟随光标，遵循系统 Reduce Motion），全程不抢输入焦点。
   - 任意退出路径（成功、报错、空输入、切窗、只读纯查看）均完整还原原有剪贴板（含文本、富文本、图片、文件）。
   - 支持目标软件内 `⌘Z` 原生一键撤回原文，请求等待期间切窗自动取消粘贴。
-- **开机自启与旧版平滑迁移**：一键管理 `~/Library/LaunchAgents/com.option1.app.plist`（自动清理旧 `com.smart1.app.plist`）；首次运行自动复制迁移旧版 `~/.smart1/config.json` 至 `~/.option1/config.json`。
+- **开机自启**通过 `~/Library/LaunchAgents/com.option1.app.plist` 管理。
 
 ## 环境要求
 
@@ -76,7 +76,7 @@ open ~/Applications/option1.app
 
 ## 配置与隐私
 
-- **macOS**：配置保存在 `~/.option1/config.json`（目录权限 `0700`、文件权限 `0600`）；旧版 `~/.smart1/config.json` 会在首次启动时自动复制迁移且保留原文件。
+- **macOS** 配置保存在 `~/.option1/config.json`（目录权限 `0700`、文件权限 `0600`）。
 - **Windows**：配置保存在 `%APPDATA%\option1\config.json`（卸载或自动更新均保留用户配置）。
 - 两端在 `apiKey` 留空且使用 DeepSeek 官方地址时，均自动回退读取环境变量 `DEEPSEEK_API_KEY`。
 
