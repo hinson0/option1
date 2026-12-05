@@ -112,6 +112,53 @@ public sealed class ConfigTests : IDisposable
     }
 
     [Fact]
+    public void LoadPreservesCustomHotkeysFromLegacyTwoSlotConfig()
+    {
+        var path = Path.Combine(_tempDir, "config.json");
+        File.WriteAllText(path, """
+            {
+              "hotkeys": {
+                "colloquial": { "virtualKeyCode": 65, "modifiers": 1 },
+                "persona": { "virtualKeyCode": 66, "modifiers": 4 }
+              }
+            }
+            """);
+
+        var hotkeys = new ConfigStore(path).Load().Hotkeys;
+
+        Assert.Equal(new HotkeyBinding(0x41, HotkeyModifiers.Alt), hotkeys.Colloquial);
+        Assert.Equal(new HotkeyBinding(0x42, HotkeyModifiers.Shift), hotkeys.Persona);
+        Assert.Equal(HotkeyBinding.DefaultPopup, hotkeys.Popup);
+    }
+
+    [Theory]
+    [InlineData("colloquial", """{ "virtualKeyCode": 65, "modifiers": 0 }""")]
+    [InlineData("persona", """{ "virtualKeyCode": 17, "modifiers": 2 }""")]
+    [InlineData("popup", """{ "virtualKeyCode": "bad", "modifiers": 2 }""")]
+    [InlineData("popup", "null")]
+    public void LoadOnlyDefaultsTheInvalidHotkeySlot(string invalidSlot, string invalidBinding)
+    {
+        var path = Path.Combine(_tempDir, "config.json");
+        var colloquial = new HotkeyBinding(0x41, HotkeyModifiers.Alt);
+        var persona = new HotkeyBinding(0x42, HotkeyModifiers.Shift);
+        var popup = new HotkeyBinding(0x43, HotkeyModifiers.Win);
+        var bindings = new Dictionary<string, JsonElement>
+        {
+            ["colloquial"] = JsonSerializer.SerializeToElement(colloquial),
+            ["persona"] = JsonSerializer.SerializeToElement(persona),
+            ["popup"] = JsonSerializer.SerializeToElement(popup)
+        };
+        bindings[invalidSlot] = JsonSerializer.Deserialize<JsonElement>(invalidBinding);
+        File.WriteAllText(path, JsonSerializer.Serialize(new { hotkeys = bindings }));
+
+        var hotkeys = new ConfigStore(path).Load().Hotkeys;
+
+        Assert.Equal(invalidSlot == "colloquial" ? HotkeyBinding.DefaultColloquial : colloquial, hotkeys.Colloquial);
+        Assert.Equal(invalidSlot == "persona" ? HotkeyBinding.DefaultPersona : persona, hotkeys.Persona);
+        Assert.Equal(invalidSlot == "popup" ? HotkeyBinding.DefaultPopup : popup, hotkeys.Popup);
+    }
+
+    [Fact]
     public void PersonaConfigCustomizeResetAndResolveWorkCorrectly()
     {
         var persona = PersonaConfig.Default;

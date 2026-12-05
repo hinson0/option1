@@ -85,6 +85,103 @@ public sealed class TranslationCoordinatorTests
         var shown = Assert.Single(card.ShownPayloads);
         Assert.Equal("只读段落", shown.TranslatedText);
         Assert.Equal("Ctrl+1", shown.HotkeyDisplay);
+        Assert.Equal(TranslationPresentation.Auto, shown.Presentation);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ResultCardRestoresClipboardAndSkipsPasteForEditableAndReadOnlyTargets(bool isEditableTarget, bool fromSelection)
+    {
+        var interactor = new FakeTextInteractor
+        {
+            FocusIdentity = (100, 1000),
+            Captured = new CapturedText("你好", FromSelection: fromSelection, IsEditableTarget: isEditableTarget)
+        };
+        var clipboard = new FakeClipboardManager("original-clip");
+        var translator = new FakeTranslator(_ => Task.FromResult("Hello"));
+        var hud = new FakeHudPresenter();
+        var card = new FakeResultCardPresenter
+        {
+            OnShow = () =>
+            {
+                Assert.Equal(1, clipboard.RestoreCalls);
+                Assert.Equal("original-clip", clipboard.CurrentValue);
+                Assert.Equal(1, hud.HiddenCount);
+            }
+        };
+        var config = ConfigWithKey() with
+        {
+            Translation = new TranslationBehaviorConfig(TranslationDirection.Auto, ShowCardOnReadOnly: false)
+        };
+
+        var coordinator = new TranslationCoordinator(interactor, clipboard, translator, hud, card);
+        var mode = new TranslationMode.Persona("书面", "Formal");
+        await coordinator.TriggerAsync(mode, config, presentation: TranslationPresentation.ResultCard);
+
+        var shown = Assert.Single(card.ShownPayloads);
+        Assert.Equal("Hello", shown.TranslatedText);
+        Assert.Equal(mode, shown.Mode);
+        Assert.Equal(TranslationPresentation.ResultCard, shown.Presentation);
+        Assert.Equal("Ctrl+3", shown.HotkeyDisplay);
+        Assert.Empty(clipboard.WrittenStrings);
+        Assert.Equal(0, interactor.PasteCount);
+        Assert.Empty(hud.Errors);
+    }
+
+    [Fact]
+    public async Task ResultCardStillShowsAfterForegroundWindowChangesDuringTranslation()
+    {
+        var interactor = new FakeTextInteractor
+        {
+            FocusIdentity = (100, 1000),
+            Captured = new CapturedText("你好", FromSelection: true, IsEditableTarget: true)
+        };
+        var clipboard = new FakeClipboardManager("original-clip");
+        var translator = new FakeTranslator(_ =>
+        {
+            interactor.FocusIdentity = (200, 2000);
+            return Task.FromResult("Hello");
+        });
+        var hud = new FakeHudPresenter();
+        var card = new FakeResultCardPresenter();
+        var config = ConfigWithKey() with
+        {
+            Hotkeys = HotkeyConfig.Default with { Popup = new HotkeyBinding(0x50, HotkeyModifiers.Alt) }
+        };
+
+        var coordinator = new TranslationCoordinator(interactor, clipboard, translator, hud, card);
+        await coordinator.TriggerAsync(new TranslationMode.Colloquial(), config, presentation: TranslationPresentation.ResultCard);
+
+        Assert.Equal("Alt+P", Assert.Single(card.ShownPayloads).HotkeyDisplay);
+        Assert.Empty(hud.Errors);
+        Assert.Empty(clipboard.WrittenStrings);
+        Assert.Equal(0, interactor.PasteCount);
+    }
+
+    [Fact]
+    public async Task ResultCardWithoutPresenterRestoresClipboardAndHidesHudWithoutPasting()
+    {
+        var interactor = new FakeTextInteractor
+        {
+            FocusIdentity = (100, 1000),
+            Captured = new CapturedText("你好", FromSelection: false, IsEditableTarget: true)
+        };
+        var clipboard = new FakeClipboardManager("original-clip");
+        var translator = new FakeTranslator(_ => Task.FromResult("Hello"));
+        var hud = new FakeHudPresenter();
+
+        var coordinator = new TranslationCoordinator(interactor, clipboard, translator, hud);
+        await coordinator.TriggerAsync(new TranslationMode.Colloquial(), ConfigWithKey(), presentation: TranslationPresentation.ResultCard);
+
+        Assert.Equal(1, clipboard.RestoreCalls);
+        Assert.Equal("original-clip", clipboard.CurrentValue);
+        Assert.Empty(clipboard.WrittenStrings);
+        Assert.Equal(0, interactor.PasteCount);
+        Assert.Equal(["口语"], hud.TranslatingLabels);
+        Assert.Equal(1, hud.HiddenCount);
+        Assert.Empty(hud.Errors);
     }
 
     [Fact]
@@ -284,9 +381,11 @@ public sealed class TranslationCoordinatorTests
     private sealed class FakeResultCardPresenter : IResultCardPresenter
     {
         public List<TranslationCardPayload> ShownPayloads { get; } = [];
+        public Action? OnShow { get; init; }
 
         public Task ShowResultAsync(TranslationCardPayload payload, CancellationToken cancellationToken = default)
         {
+            OnShow?.Invoke();
             ShownPayloads.Add(payload);
             return Task.CompletedTask;
         }

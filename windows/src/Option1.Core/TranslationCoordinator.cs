@@ -15,7 +15,8 @@ public sealed record TranslationCardPayload(
     string HotkeyDisplay,
     string ModelName,
     double ElapsedSeconds,
-    TranslationDirection Direction);
+    TranslationDirection Direction,
+    TranslationPresentation Presentation = TranslationPresentation.Auto);
 
 public interface IResultCardPresenter
 {
@@ -78,7 +79,8 @@ public sealed class TranslationCoordinator
     public Task TriggerAsync(
         TranslationMode mode,
         AppConfig config,
-        IReadOnlyDictionary<string, string>? environment = null)
+        IReadOnlyDictionary<string, string>? environment = null,
+        TranslationPresentation presentation = TranslationPresentation.Auto)
     {
         CancellationTokenSource? prevCts;
         CancellationTokenSource nextCts;
@@ -92,7 +94,7 @@ public sealed class TranslationCoordinator
             runId = Guid.NewGuid();
             _activeCts = nextCts;
             _activeRunId = runId;
-            task = ExecuteAsync(runId, mode, config, environment, nextCts.Token);
+            task = ExecuteAsync(runId, mode, config, environment, nextCts.Token, presentation);
             _activeTask = task;
         }
 
@@ -149,7 +151,8 @@ public sealed class TranslationCoordinator
         TranslationMode mode,
         AppConfig config,
         IReadOnlyDictionary<string, string>? environment,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TranslationPresentation presentation = TranslationPresentation.Auto)
     {
         try
         {
@@ -276,17 +279,22 @@ public sealed class TranslationCoordinator
 
             if (!IsActive(runId) || cancellationToken.IsCancellationRequested) return;
 
-            // 5. Read-only target: restore original clipboard immediately and present floating result card
-            if (!captured.IsEditableTarget && config.Translation.ShowCardOnReadOnly && _resultCard is not null)
+            // 5. Restore the clipboard before presenting a result card.
+            var shouldShowResultCard = presentation == TranslationPresentation.ResultCard
+                || (!captured.IsEditableTarget && config.Translation.ShowCardOnReadOnly);
+            // An explicit preview always skips pasting, even without a presenter.
+            if (shouldShowResultCard && (presentation == TranslationPresentation.ResultCard || _resultCard is not null))
             {
                 await RestoreClipboardIfNeededAsync().ConfigureAwait(false);
                 var trimmedModel = (config.Api.Model ?? string.Empty).Trim();
-                var hotkeyDisplay = mode switch
-                {
-                    TranslationMode.Colloquial => config.Hotkeys.Colloquial.CompactDisplayString,
-                    TranslationMode.Persona => config.Hotkeys.Persona.CompactDisplayString,
-                    _ => config.Hotkeys.Persona.CompactDisplayString
-                };
+                var hotkeyDisplay = presentation == TranslationPresentation.ResultCard
+                    ? config.Hotkeys.Popup.CompactDisplayString
+                    : mode switch
+                    {
+                        TranslationMode.Colloquial => config.Hotkeys.Colloquial.CompactDisplayString,
+                        TranslationMode.Persona => config.Hotkeys.Persona.CompactDisplayString,
+                        _ => config.Hotkeys.Persona.CompactDisplayString
+                    };
                 var payload = new TranslationCardPayload(
                     captured.Text,
                     translated,
@@ -295,12 +303,16 @@ public sealed class TranslationCoordinator
                     hotkeyDisplay,
                     string.IsNullOrEmpty(trimmedModel) ? ApiConfig.DefaultModel : trimmedModel,
                     sw.Elapsed.TotalSeconds,
-                    config.Translation.Direction);
+                    config.Translation.Direction,
+                    Presentation: presentation);
 
                 if (IsActive(runId))
                 {
                     await _hud.HideAsync(CancellationToken.None).ConfigureAwait(false);
-                    await _resultCard.ShowResultAsync(payload, CancellationToken.None).ConfigureAwait(false);
+                    if (_resultCard is not null && IsActive(runId))
+                    {
+                        await _resultCard.ShowResultAsync(payload, CancellationToken.None).ConfigureAwait(false);
+                    }
                 }
                 return;
             }

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace Option1.Core;
@@ -46,7 +47,7 @@ public static class HotkeyValidationErrorExtensions
     {
         HotkeyValidationError.MissingModifier => "快捷键必须包含至少一个修饰键（Ctrl/Alt/Shift/Win）",
         HotkeyValidationError.ModifierOnlyKey => "请按下修饰键 + 一个主键",
-        HotkeyValidationError.DuplicateSlot => "两个槽位的快捷键不能重复",
+        HotkeyValidationError.DuplicateSlot => "快捷键与其他槽位重复",
         _ => "快捷键无效"
     };
 }
@@ -65,6 +66,11 @@ public sealed record HotkeyBinding(
     /// </summary>
     public static HotkeyBinding DefaultPersona { get; } = new(0x32, HotkeyModifiers.Control);
 
+    /// <summary>
+    /// Ctrl+3 (VK_3 = 0x33)
+    /// </summary>
+    public static HotkeyBinding DefaultPopup { get; } = new(0x33, HotkeyModifiers.Control);
+
     private static readonly HashSet<uint> ModifierVirtualKeys =
     [
         0x10, // VK_SHIFT
@@ -82,7 +88,12 @@ public sealed record HotkeyBinding(
 
     private static readonly Dictionary<uint, string> KeyNames = BuildKeyNames();
 
-    public HotkeyValidationError? Validate(HotkeyBinding? other = null)
+    public HotkeyValidationError? Validate(HotkeyBinding? other = null) =>
+        Validate(other is null ? [] : [other]);
+
+    // Keep existing Validate(null) calls bound to the single-slot overload.
+    [OverloadResolutionPriority(-1)]
+    public HotkeyValidationError? Validate(IEnumerable<HotkeyBinding> others)
     {
         if (Modifiers == HotkeyModifiers.None)
         {
@@ -92,7 +103,7 @@ public sealed record HotkeyBinding(
         {
             return HotkeyValidationError.ModifierOnlyKey;
         }
-        if (other is not null && other == this)
+        if (others.Any(other => other == this))
         {
             return HotkeyValidationError.DuplicateSlot;
         }
@@ -173,10 +184,16 @@ public sealed record HotkeyBinding(
 
 public sealed record HotkeyConfig(
     [property: JsonPropertyName("colloquial")] HotkeyBinding Colloquial,
-    [property: JsonPropertyName("persona")] HotkeyBinding Persona)
+    [property: JsonPropertyName("persona")] HotkeyBinding Persona,
+    [property: JsonPropertyName("popup")] HotkeyBinding Popup)
 {
     public HotkeyConfig()
         : this(HotkeyBinding.DefaultColloquial, HotkeyBinding.DefaultPersona)
+    {
+    }
+
+    public HotkeyConfig(HotkeyBinding Colloquial, HotkeyBinding Persona)
+        : this(Colloquial, Persona, HotkeyBinding.DefaultPopup)
     {
     }
 

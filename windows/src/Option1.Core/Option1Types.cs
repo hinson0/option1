@@ -18,6 +18,12 @@ public abstract record TranslationMode
     };
 }
 
+public enum TranslationPresentation
+{
+    Auto,
+    ResultCard
+}
+
 public enum PersonaPreset
 {
     Colloquial,

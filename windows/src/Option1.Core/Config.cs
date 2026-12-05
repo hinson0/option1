@@ -439,10 +439,11 @@ public sealed class ConfigStore
             rawPersona.CustomText ?? "",
             rawPersona.PresetPrompts ?? new Dictionary<string, string>());
 
-        var rawHotkeys = TryDeserialize(root, "hotkeys", HotkeyConfig.Default);
+        var rawHotkeys = TryDeserialize(root, "hotkeys", new RawHotkeyConfig());
         var hotkeys = new HotkeyConfig(
-            rawHotkeys.Colloquial ?? HotkeyBinding.DefaultColloquial,
-            rawHotkeys.Persona ?? HotkeyBinding.DefaultPersona);
+            DecodeHotkey(rawHotkeys.Colloquial, HotkeyBinding.DefaultColloquial),
+            DecodeHotkey(rawHotkeys.Persona, HotkeyBinding.DefaultPersona),
+            DecodeHotkey(rawHotkeys.Popup, HotkeyBinding.DefaultPopup));
 
         var translation = TryDeserialize(root, "translation", TranslationBehaviorConfig.Default);
         var ui = TryDeserialize(root, "ui", UiConfig.Default);
@@ -451,9 +452,22 @@ public sealed class ConfigStore
         return new AppConfig(api, persona, hotkeys, translation, ui, update);
     }
 
-    private static T TryDeserialize<T>(JsonElement root, string propertyName, T fallback)
+    private sealed record RawHotkeyConfig(
+        JsonElement Colloquial = default,
+        JsonElement Persona = default,
+        JsonElement Popup = default);
+
+    private static HotkeyBinding DecodeHotkey(JsonElement rawBinding, HotkeyBinding fallback) =>
+        TryDeserialize<HotkeyBinding?>(rawBinding, null) is { } binding && binding.Validate() is null
+            ? binding
+            : fallback;
+
+    private static T TryDeserialize<T>(JsonElement root, string propertyName, T fallback) =>
+        root.TryGetProperty(propertyName, out var prop) ? TryDeserialize(prop, fallback) : fallback;
+
+    private static T TryDeserialize<T>(JsonElement prop, T fallback)
     {
-        if (!root.TryGetProperty(propertyName, out var prop) || prop.ValueKind != JsonValueKind.Object)
+        if (prop.ValueKind != JsonValueKind.Object)
         {
             return fallback;
         }

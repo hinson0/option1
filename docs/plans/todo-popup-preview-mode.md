@@ -114,14 +114,14 @@
 **Description:** 在 `Option1.Core` 中为浮窗对照模式增加第 3 个快捷键槽位 `Popup`（默认 `Ctrl+3`，`VK_3 = 0x33`），为 `HotkeyBinding.Validate` 增加多槽位冲突校验重载并更新重复提示文案，确保 `ConfigStore.DecodeResilient` 对缺少 `popup` 键的旧版配置文件无损回退默认值，并补齐单元测试。
 
 **Acceptance criteria:**
-- [ ] `HotkeyBinding.DefaultPopup` 定义为 `VirtualKeyCode = 0x33, Modifiers = HotkeyModifiers.Control`，`CompactDisplayString` 为 `"Ctrl+3"`
-- [ ] `ConfigStore.Load()` 读取缺少 `popup` 键的旧版 JSON 时保留原 `Colloquial`/`Persona` 并回退 `DefaultPopup`
-- [ ] `HotkeyBinding.Validate` 支持集合参数并在三槽位任意重复时返回 `HotkeyValidationError.DuplicateSlot`
+- [x] `HotkeyBinding.DefaultPopup` 定义为 `VirtualKeyCode = 0x33, Modifiers = HotkeyModifiers.Control`，`CompactDisplayString` 为 `"Ctrl+3"`
+- [x] `ConfigStore.Load()` 读取缺少 `popup` 键的旧版 JSON 时保留原 `Colloquial`/`Persona` 并回退 `DefaultPopup`
+- [x] `HotkeyBinding.Validate` 支持集合参数并在三槽位任意重复时返回 `HotkeyValidationError.DuplicateSlot`
 
 **Verification:**
-- [ ] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj --filter "FullyQualifiedName~HotkeyBindingTests|FullyQualifiedName~ConfigTests"`
-- [ ] Build succeeds: `dotnet build windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
-- [ ] Manual check: 无（纯 Core 逻辑由单测覆盖）
+- [x] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj --filter "FullyQualifiedName~HotkeyBindingTests|FullyQualifiedName~ConfigTests"`
+- [x] Build succeeds: `dotnet build windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
+- [x] Manual check: 无（纯 Core 逻辑由单测覆盖）
 
 **Dependencies:** None
 
@@ -140,14 +140,14 @@
 **Description:** 在 `Option1.Core` 引入 `TranslationPresentation` 枚举（`Auto` / `ResultCard`），扩展 `TranslationCardPayload` 与 `TranslationCoordinator.TriggerAsync` 支持强制浮窗分支。当 `presentation == TranslationPresentation.ResultCard` 时，无论目标窗口是否可编辑、也无论 `ShowCardOnReadOnly` 开关状态，均恢复原剪贴板并展示浮窗，不写入译文到剪贴板也不粘贴替换。
 
 **Acceptance criteria:**
-- [ ] `TranslationPresentation` 默认值为 `Auto`，既有调用点与现有单元测试保持兼容
-- [ ] `TranslationPresentation.ResultCard` 在可编辑与只读目标下均调用 `IResultCardPresenter.ShowResultAsync`、恢复原剪贴板、且不调用 `WriteStringAsync` 或 `PasteAndSettleAsync`
-- [ ] `TranslationCardPayload` 携带 `Presentation` 与对应槽位 `HotkeyDisplay`（默认 `"Ctrl+3"`）
+- [x] `TranslationPresentation` 默认值为 `Auto`，既有调用点与现有单元测试保持兼容
+- [x] `TranslationPresentation.ResultCard` 在可编辑与只读目标下均调用 `IResultCardPresenter.ShowResultAsync`、恢复原剪贴板、且不调用 `WriteStringAsync` 或 `PasteAndSettleAsync`
+- [x] `TranslationCardPayload` 携带 `Presentation` 与对应槽位 `HotkeyDisplay`（默认 `"Ctrl+3"`）
 
 **Verification:**
-- [ ] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj --filter "FullyQualifiedName~TranslationCoordinatorTests"`
-- [ ] Build succeeds: `dotnet build windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
-- [ ] Manual check: 无（由 Coordinator mock 单测全覆盖）
+- [x] Tests pass: `dotnet test windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj --filter "FullyQualifiedName~TranslationCoordinatorTests"`
+- [x] Build succeeds: `dotnet build windows/tests/Option1.Core.Tests/Option1.Core.Tests.csproj`
+- [x] Manual check: 无（由 Coordinator mock 单测全覆盖）
 
 **Dependencies:** Task 5
 
