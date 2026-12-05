@@ -7,14 +7,14 @@
 **Description:** 在 `Option1Core` 中为浮窗对照模式增加第 3 个快捷键槽位 `popup`（默认 `⌥3`，`kVK_ANSI_3 = 20`），为 `HotkeyBinding` 补充多槽位冲突校验重载并统一重复提示文案，同时显式实现 `HotkeyConfig.init(from:)` 以确保老 2-slot 配置文件缺 `popup` 字段时无损回退默认值，并补齐单元测试。
 
 **Acceptance criteria:**
-- [ ] `HotkeyBinding.defaultPopup` 定义为 `keyCode: 20, modifiers: [.option]`，`displayString` 为 `"⌥3"`
-- [ ] `HotkeyConfig` 新增 `popup` 属性，读取缺少 `popup` 键的旧版 JSON 时保留原 `colloquial`/`persona` 并自动补全 `.defaultPopup`
-- [ ] `HotkeyBinding.validate` 支持集合校验并在任意两槽位重复时返回 `.duplicateSlot`（文案 `"快捷键与其他槽位重复"`）
+- [x] `HotkeyBinding.defaultPopup` 定义为 `keyCode: 20, modifiers: [.option]`，`displayString` 为 `"⌥3"`
+- [x] `HotkeyConfig` 新增 `popup` 属性，读取缺少 `popup` 键的旧版 JSON 时保留原 `colloquial`/`persona` 并自动补全 `.defaultPopup`
+- [x] `HotkeyBinding.validate` 支持集合校验并在任意两槽位重复时返回 `.duplicateSlot`（文案 `"快捷键与其他槽位重复"`）
 
 **Verification:**
-- [ ] Tests pass: `swift test --filter HotkeyBindingTests` 和 `swift test --filter ConfigTests`
-- [ ] Build succeeds: `swift build`
-- [ ] Manual check: 无（纯 Core 逻辑由单测覆盖）
+- [x] Tests pass: `swift test --filter HotkeyBindingTests` 和 `swift test --filter ConfigTests`
+- [x] Build succeeds: `swift build`
+- [x] Manual check: 无（纯 Core 逻辑由单测覆盖）
 
 **Dependencies:** None
 
@@ -32,14 +32,14 @@
 **Description:** 在 `Option1Core` 引入正交的 `TranslationPresentation` 枚举（`.auto` / `.resultCard`），扩展 `TranslationCardPayload` 与 `TranslationCoordinator.trigger` / `triggerAndWait` 以支持强制走浮窗分支。当 `presentation == .resultCard` 时，无论当前焦点是否在可编辑输入框、也无论 `showCardOnReadOnly` 是否关闭，均在译文返回后恢复原剪贴板并展示浮窗，绝不执行粘贴替换。
 
 **Acceptance criteria:**
-- [ ] `TranslationPresentation` 默认值为 `.auto`，现有调用点与旧测试无需改签名即可编译通过
-- [ ] `presentation == .resultCard` 时，可编辑目标与只读目标均调用 `resultCard.showResult`、恢复原剪贴板、且永不调用 `clipboard.writeString` 或 `pasteAndSettle`
-- [ ] `TranslationCardPayload` 正确携带 `presentation` 与对应槽位的 `hotkeyDisplay`（如 `⌥3`）
+- [x] `TranslationPresentation` 默认值为 `.auto`，现有调用点与旧测试无需改签名即可编译通过
+- [x] `presentation == .resultCard` 时，可编辑目标与只读目标均调用 `resultCard.showResult`、恢复原剪贴板、且永不调用 `clipboard.writeString` 或 `pasteAndSettle`
+- [x] `TranslationCardPayload` 正确携带 `presentation` 与对应槽位的 `hotkeyDisplay`（如 `⌥3`）
 
 **Verification:**
-- [ ] Tests pass: `swift test --filter TranslationCoordinatorTests`
-- [ ] Build succeeds: `swift build`
-- [ ] Manual check: 无（由 Coordinator mock 单测全覆盖）
+- [x] Tests pass: `swift test --filter TranslationCoordinatorTests`
+- [x] Build succeeds: `swift build`
+- [x] Manual check: 无（由 Coordinator mock 单测全覆盖）
 
 **Dependencies:** Task 1
 

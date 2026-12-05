@@ -61,8 +61,8 @@ Phase 3 (文档与全量回归)
 ## Task List
 
 ### Phase 1: macOS 端闭环
-- [ ] Task 1: macOS Core — `HotkeyBinding` 三槽位与 `HotkeyConfig` 老配置兼容解码
-- [ ] Task 2: macOS Core — `TranslationPresentation` 与 `TranslationCoordinator` 强制浮窗调度
+- [x] Task 1: macOS Core — `HotkeyBinding` 三槽位与 `HotkeyConfig` 老配置兼容解码
+- [x] Task 2: macOS Core — `TranslationPresentation` 与 `TranslationCoordinator` 强制浮窗调度
 - [ ] Task 3: macOS App — `⌥3` 热键注册、触发接线、菜单栏文案与浮窗标题区分
 - [ ] Task 4: macOS App — 设置窗口新增「浮窗对照模式」录键槽位、三槽位冲突校验与文案同步
 

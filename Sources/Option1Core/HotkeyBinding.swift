@@ -48,6 +48,9 @@ public struct HotkeyBinding: Codable, Equatable, Hashable, Sendable {
     /// Option+2 (`kVK_ANSI_2` = 19)
     public static let defaultPersona = HotkeyBinding(keyCode: 19, modifiers: [.option])
 
+    /// Option+3 (`kVK_ANSI_3` = 20)
+    public static let defaultPopup = HotkeyBinding(keyCode: 20, modifiers: [.option])
+
     public enum ValidationError: Error, Equatable, Sendable {
         case missingModifier
         case modifierOnlyKey
@@ -60,7 +63,7 @@ public struct HotkeyBinding: Codable, Equatable, Hashable, Sendable {
             case .modifierOnlyKey:
                 "请按下修饰键 + 一个主键"
             case .duplicateSlot:
-                "两个槽位的快捷键不能重复"
+                "快捷键与其他槽位重复"
             }
         }
     }
@@ -68,13 +71,17 @@ public struct HotkeyBinding: Codable, Equatable, Hashable, Sendable {
     private static let modifierKeyCodes: Set<UInt32> = [54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
 
     public func validate(against other: HotkeyBinding? = nil) -> ValidationError? {
+        validate(against: other.map { [$0] } ?? [])
+    }
+
+    public func validate(against others: [HotkeyBinding]) -> ValidationError? {
         if modifiers.isEmpty {
             return .missingModifier
         }
         if Self.modifierKeyCodes.contains(keyCode) {
             return .modifierOnlyKey
         }
-        if let other, other == self {
+        if others.contains(self) {
             return .duplicateSlot
         }
         return nil
@@ -106,13 +113,38 @@ public struct HotkeyBinding: Codable, Equatable, Hashable, Sendable {
 public struct HotkeyConfig: Codable, Equatable, Sendable {
     public var colloquial: HotkeyBinding
     public var persona: HotkeyBinding
+    public var popup: HotkeyBinding
 
     public init(
         colloquial: HotkeyBinding = .defaultColloquial,
-        persona: HotkeyBinding = .defaultPersona
+        persona: HotkeyBinding = .defaultPersona,
+        popup: HotkeyBinding = .defaultPopup
     ) {
         self.colloquial = colloquial
         self.persona = persona
+        self.popup = popup
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case colloquial
+        case persona
+        case popup
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        func decodeBinding(forKey key: CodingKeys, fallback: HotkeyBinding) -> HotkeyBinding {
+            guard let binding = try? container.decode(HotkeyBinding.self, forKey: key),
+                  binding.validate() == nil else { return fallback }
+            return binding
+        }
+
+        self.init(
+            colloquial: decodeBinding(forKey: .colloquial, fallback: .defaultColloquial),
+            persona: decodeBinding(forKey: .persona, fallback: .defaultPersona),
+            popup: decodeBinding(forKey: .popup, fallback: .defaultPopup)
+        )
     }
 
     public static let `default` = HotkeyConfig()

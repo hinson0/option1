@@ -15,6 +15,11 @@ public enum TranslationMode: Equatable, Sendable {
     }
 }
 
+public enum TranslationPresentation: Equatable, Sendable {
+    case auto
+    case resultCard
+}
+
 public enum PersonaPreset: String, CaseIterable, Codable, Identifiable, Equatable, Sendable {
     case colloquial
     case formal

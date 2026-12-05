@@ -4,7 +4,7 @@ import Testing
 
 @Suite("ConfigTests")
 struct ConfigTests {
-    @Test("Default config targets DeepSeek OpenAI-compatible API and Option+1/2 hotkeys")
+    @Test("Default config targets DeepSeek OpenAI-compatible API and Option+1/2/3 hotkeys")
     func defaultsAreCorrect() {
         let config = AppConfig.default
         #expect(config.api.baseURL == "https://api.deepseek.com/v1")
@@ -152,8 +152,8 @@ struct ConfigTests {
         #expect(persona.prompt(for: .colloquial) == PersonaPreset.colloquial.instruction)
     }
 
-    @Test("Legacy config JSON with removed preset preserves API key and migrates cleanly")
-    func legacyConfigMigrationPreservesAPIKey() throws {
+    @Test("Legacy config preserves API key and custom hotkeys while defaulting the popup slot")
+    func legacyConfigPreservesAPIKeyAndHotkeys() throws {
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("option1-legacy-\(UUID().uuidString)")
         let fileURL = tempRoot.appendingPathComponent("config.json")
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -167,8 +167,8 @@ struct ConfigTests {
             "model": "deepseek-chat"
           },
           "hotkeys": {
-            "colloquial": { "keyCode": 18, "modifiers": 2 },
-            "persona": { "keyCode": 19, "modifiers": 2 }
+            "colloquial": { "keyCode": 12, "modifiers": 2 },
+            "persona": { "keyCode": 17, "modifiers": 12 }
           },
           "persona": {
             "customText": "my custom prompt",
@@ -182,6 +182,9 @@ struct ConfigTests {
         #expect(loaded.api.apiKey == "sk-keep-me")
         #expect(loaded.persona.customText == "my custom prompt")
         #expect(loaded.persona.selection == .preset(.computerScience))
+        #expect(loaded.hotkeys.colloquial == HotkeyBinding(keyCode: 12, modifiers: [.option]))
+        #expect(loaded.hotkeys.persona == HotkeyBinding(keyCode: 17, modifiers: [.control, .shift]))
+        #expect(loaded.hotkeys.popup.displayString == "⌥3")
         #expect(loaded.update.autoCheckEnabled == true)
         #expect(loaded.update.lastCheckDate == nil)
     }

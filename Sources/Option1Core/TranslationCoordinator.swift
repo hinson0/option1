@@ -21,6 +21,7 @@ public struct TranslationCardPayload: Equatable, Sendable {
     public let modelName: String
     public let elapsedSeconds: TimeInterval
     public let direction: TranslationDirection
+    public let presentation: TranslationPresentation
 
     public init(
         sourceText: String,
@@ -30,7 +31,8 @@ public struct TranslationCardPayload: Equatable, Sendable {
         hotkeyDisplay: String,
         modelName: String,
         elapsedSeconds: TimeInterval,
-        direction: TranslationDirection
+        direction: TranslationDirection,
+        presentation: TranslationPresentation = .auto
     ) {
         self.sourceText = sourceText
         self.translatedText = translatedText
@@ -40,6 +42,7 @@ public struct TranslationCardPayload: Equatable, Sendable {
         self.modelName = modelName
         self.elapsedSeconds = elapsedSeconds
         self.direction = direction
+        self.presentation = presentation
     }
 }
 
@@ -97,22 +100,30 @@ public actor TranslationCoordinator {
     public func trigger(
         mode: TranslationMode,
         config: AppConfig,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        presentation: TranslationPresentation = .auto
     ) {
         activeTask?.cancel()
         let runID = UUID()
         activeRunID = runID
         activeTask = Task {
-            await self.execute(runID: runID, mode: mode, config: config, environment: environment)
+            await self.execute(
+                runID: runID,
+                mode: mode,
+                config: config,
+                environment: environment,
+                presentation: presentation
+            )
         }
     }
 
     public func triggerAndWait(
         mode: TranslationMode,
         config: AppConfig,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        presentation: TranslationPresentation = .auto
     ) async {
-        trigger(mode: mode, config: config, environment: environment)
+        trigger(mode: mode, config: config, environment: environment, presentation: presentation)
         await activeTask?.value
     }
 
@@ -128,7 +139,8 @@ public actor TranslationCoordinator {
         runID: UUID,
         mode: TranslationMode,
         config: AppConfig,
-        environment: [String: String]
+        environment: [String: String],
+        presentation: TranslationPresentation = .auto
     ) async {
         // 1. Pre-flight checks (restore any prior cancelled run's clipboard before aborting)
         guard await textInteractor.hasAccessibilityPermission() else {
@@ -211,14 +223,22 @@ public actor TranslationCoordinator {
 
         guard isActive(runID), !Task.isCancelled else { return }
 
-        // 5. Read-only target: restore original clipboard immediately and present floating result card
-        if !captured.isEditableTarget, config.translation.showCardOnReadOnly, let resultCard {
+        // 5. Restore the clipboard before presenting a result card
+        let shouldShowResultCard = (presentation == .resultCard)
+            || (!captured.isEditableTarget && config.translation.showCardOnReadOnly)
+        // An explicit preview must skip pasting even without a presenter.
+        if shouldShowResultCard, presentation == .resultCard || resultCard != nil {
             await restoreClipboardIfNeeded()
             let elapsed = Date().timeIntervalSince(startTime)
             let trimmedModel = config.api.model.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hotkeyDisplay: String = switch mode {
-            case .colloquial: config.hotkeys.colloquial.displayString
-            case .persona: config.hotkeys.persona.displayString
+            let hotkeyDisplay: String
+            if presentation == .resultCard {
+                hotkeyDisplay = config.hotkeys.popup.displayString
+            } else {
+                hotkeyDisplay = switch mode {
+                case .colloquial: config.hotkeys.colloquial.displayString
+                case .persona: config.hotkeys.persona.displayString
+                }
             }
             let payload = TranslationCardPayload(
                 sourceText: captured.text,
@@ -228,11 +248,13 @@ public actor TranslationCoordinator {
                 hotkeyDisplay: hotkeyDisplay,
                 modelName: trimmedModel.isEmpty ? APIConfig.defaultModel : trimmedModel,
                 elapsedSeconds: elapsed,
-                direction: config.translation.direction
+                direction: config.translation.direction,
+                presentation: presentation
             )
+            guard isActive(runID) else { return }
+            await hud.hide()
             if isActive(runID) {
-                await hud.hide()
-                await resultCard.showResult(payload)
+                await resultCard?.showResult(payload)
             }
             return
         }

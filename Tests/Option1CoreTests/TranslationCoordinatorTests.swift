@@ -16,6 +16,10 @@ private actor FakeClipboard: ClipboardManaging {
         writtenStrings.append(value)
     }
 
+    func copyCapturedText(_ value: String) {
+        currentValue = value
+    }
+
     func restore(_ snapshot: any Sendable) async {
         if let saved = snapshot as? String {
             currentValue = saved
@@ -25,10 +29,15 @@ private actor FakeClipboard: ClipboardManaging {
 }
 
 private actor FakeTextInteractor: TextInteracting {
+    private let clipboardOnCapture: FakeClipboard?
     var accessibilityGranted = true
     var currentPID: Int32? = 100
     var capturedResult: CapturedText? = CapturedText(text: "你好世界", fromSelection: false)
     var pasteCount = 0
+
+    init(clipboardOnCapture: FakeClipboard? = nil) {
+        self.clipboardOnCapture = clipboardOnCapture
+    }
 
     func setPID(_ pid: Int32?) {
         currentPID = pid
@@ -43,7 +52,11 @@ private actor FakeTextInteractor: TextInteracting {
     }
 
     func captureSelectionOrWholeBox() async -> CapturedText? {
-        capturedResult
+        let captured = capturedResult
+        if let captured {
+            await clipboardOnCapture?.copyCapturedText(captured.text)
+        }
+        return captured
     }
 
     func pasteAndSettle() async {
@@ -312,7 +325,127 @@ struct TranslationCoordinatorTests {
         #expect(payloads.first?.translatedText == "这个方案把配置和状态解耦得很干净。")
         #expect(payloads.first?.modeLabel == "口语")
         #expect(payloads.first?.hotkeyDisplay == "⌥1")
+        #expect(payloads.first?.presentation == .auto)
         #expect(await translator.calls.first?.direction == .auto)
+    }
+
+    @Test("Editable selection preview restores the clipboard and shows the popup card without pasting")
+    func editableSelectionShowsPreviewCard() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor(clipboardOnCapture: clipboard)
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { text, _ in "Translated: \(text)" }
+        await interactor.setCaptured(CapturedText(text: "选中这段", fromSelection: true, isEditableTarget: true))
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:], presentation: .resultCard)
+
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.restoreCount == 1)
+        #expect(await clipboard.writtenStrings.isEmpty)
+        #expect(await interactor.pasteCount == 0)
+        #expect(await hud.events == [.translating("口语"), .hidden])
+
+        let payloads = await card.shownPayloads
+        #expect(payloads.count == 1)
+        #expect(payloads.first?.sourceText == "选中这段")
+        #expect(payloads.first?.translatedText == "Translated: 选中这段")
+        #expect(payloads.first?.presentation == .resultCard)
+        #expect(payloads.first?.hotkeyDisplay == "⌥3")
+    }
+
+    @Test("Whole-box and read-only previews show cards with automatic read-only cards disabled", arguments: [
+        CapturedText(text: "整框文本", fromSelection: false, isEditableTarget: true),
+        CapturedText(text: "只读选区", fromSelection: true, isEditableTarget: false)
+    ])
+    func forcedPreviewIgnoresReadOnlyCardSetting(captured: CapturedText) async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { _, _ in "Preview" }
+        await interactor.setCaptured(captured)
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        var config = testConfig()
+        config.translation.showCardOnReadOnly = false
+        config.hotkeys.popup = HotkeyBinding(keyCode: 20, modifiers: [.control])
+        let mode = TranslationMode.persona(label: "计算机", instruction: PersonaPreset.computerScience.instruction)
+        await coordinator.triggerAndWait(mode: mode, config: config, environment: [:], presentation: .resultCard)
+
+        let payloads = await card.shownPayloads
+        #expect(payloads.count == 1)
+        #expect(payloads.first?.sourceText == captured.text)
+        #expect(payloads.first?.mode == mode)
+        #expect(payloads.first?.presentation == .resultCard)
+        #expect(payloads.first?.hotkeyDisplay == "⌃3")
+        #expect(await clipboard.writtenStrings.isEmpty)
+        #expect(await interactor.pasteCount == 0)
+    }
+
+    @Test("Preview shows the card even when focus changes during translation")
+    func focusChangedStillShowsPreviewCard() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { _, _ in
+            await interactor.setPID(202)
+            return "Hello from old window"
+        }
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:], presentation: .resultCard)
+
+        let payloads = await card.shownPayloads
+        #expect(payloads.count == 1)
+        #expect(payloads.first?.translatedText == "Hello from old window")
+        #expect(payloads.first?.presentation == .resultCard)
+        #expect(await clipboard.writtenStrings.isEmpty)
+        #expect(await interactor.pasteCount == 0)
+        #expect(await hud.events == [.translating("口语"), .hidden])
+    }
+
+    @Test("Preview preserves the clipboard and does not paste when no card presenter is available")
+    func previewWithoutPresenterDoesNotPaste() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor(clipboardOnCapture: clipboard)
+        let hud = FakeHUD()
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: FakeTranslator { _, _ in "Preview" },
+            hud: hud
+        )
+
+        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:], presentation: .resultCard)
+
+        #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+        #expect(await clipboard.writtenStrings.isEmpty)
+        #expect(await interactor.pasteCount == 0)
+        #expect(await hud.events == [.translating("口语"), .hidden])
     }
 
     @Test("Read-only rapid re-trigger cancels stale request and presents only latest floating card")
