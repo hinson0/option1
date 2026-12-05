@@ -2,6 +2,17 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.3.1] - 2026-12-05
+
+### Changed
+- **Faster background update checks (4-hour interval across macOS and Windows)**:
+  - Shortened the quiet automatic GitHub Releases check interval from 24 hours to **4 hours** (evaluated every 30 minutes) and persisted the latest automatic check attempt timestamp (`lastAttemptDate`) so failed or rate-limited checks still honor the 4-hour throttle across restarts.
+- **Clearer green update indicators**:
+  - Upgraded the **General & Appearance** sidebar indicator to a green **「新版」** pill badge with WCAG AA contrast in both dark and light themes.
+  - Added a green dot indicator to the **「发现新版本 vX.Y.Z…」** quick-menu item (non-template green dot on macOS, native Win32 `MIIM_BITMAP` green dot on Windows) while keeping the menu-bar and system-tray icons uncluttered.
+- **Menu-bar & system-tray left-click default restored**:
+  - Reverted the default left-click action for new installs and missing config entries back to **Open Main Window** (`openMainWindow`), while preserving existing users' explicitly saved `showQuickMenu` preference.
+
 ## [2.3.0] - 2026-12-05
 
 ### Added
