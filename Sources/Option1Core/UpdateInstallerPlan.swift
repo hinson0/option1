@@ -34,12 +34,13 @@ public enum UpdateInstallerPlan {
     public static func shouldPerformAutomaticCheck(
         autoCheckEnabled: Bool,
         lastCheckDate: Date?,
+        lastAttemptDate: Date? = nil,
         now: Date = Date(),
         interval: TimeInterval = defaultCheckInterval
     ) -> Bool {
         guard autoCheckEnabled else { return false }
-        guard let lastCheckDate else { return true }
-        return now.timeIntervalSince(lastCheckDate) >= interval
+        guard let latest = [lastCheckDate, lastAttemptDate].compactMap({ $0 }).max() else { return true }
+        return now.timeIntervalSince(latest) >= interval
     }
 
     public static func backupBundleURL(for targetAppURL: URL, uniqueID: String = UUID().uuidString) -> URL {

@@ -65,7 +65,7 @@ internal static class ThemeManager
             SetBrush(res, "AccentFillBrush", "#1D4ED8");
             SetBrush(res, "AccentInkBrush", "#1D4ED8");
             SetBrush(res, "AccentSoftBrush", "#1F1D4ED8");
-            SetBrush(res, "StatusGreenTextBrush", "#15803D");
+            SetBrush(res, "StatusGreenTextBrush", "#166534");
             SetBrush(res, "StatusGreenFillBrush", "#15803D");
             SetBrush(res, "StatusGreenSoftBrush", "#1F15803D");
             SetBrush(res, "StatusAmberBrush", "#B45309");

@@ -18,17 +18,19 @@ public static class UpdateInstallerPlan
         bool autoCheckEnabled,
         DateTimeOffset? lastCheckUtc,
         DateTimeOffset now,
-        TimeSpan? interval = null)
+        TimeSpan? interval = null,
+        DateTimeOffset? lastAttemptUtc = null)
     {
         if (!autoCheckEnabled)
         {
             return false;
         }
-        if (lastCheckUtc is null)
+        var latest = lastCheckUtc;
+        if (latest is null || lastAttemptUtc > latest)
         {
-            return true;
+            latest = lastAttemptUtc;
         }
-        return (now - lastCheckUtc.Value) >= (interval ?? DefaultCheckInterval);
+        return latest is null || (now - latest.Value) >= (interval ?? DefaultCheckInterval);
     }
 
     public static InstallEligibility CheckInstallEligibility(

@@ -116,12 +116,24 @@ internal sealed class TrayIconManager : IDisposable
         var menu = Win32Interop.CreatePopupMenu();
         if (menu == 0) return;
 
+        nint greenDotBitmap = 0;
         try
         {
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuOpenMain, "打开 option1 设置…");
             if (!string.IsNullOrWhiteSpace(_availableUpdateTag))
             {
-                Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuUpdateAvailable, $"🟢 发现新版本 {_availableUpdateTag}…");
+                Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuUpdateAvailable, $"发现新版本 {_availableUpdateTag}…");
+                greenDotBitmap = CreateGreenDotBitmap();
+                if (greenDotBitmap != 0)
+                {
+                    var mii = new Win32Interop.MENUITEMINFOW
+                    {
+                        cbSize = (uint)Marshal.SizeOf<Win32Interop.MENUITEMINFOW>(),
+                        fMask = Win32Interop.MiimBitmap,
+                        hbmpItem = greenDotBitmap
+                    };
+                    Win32Interop.SetMenuItemInfoW(menu, MenuUpdateAvailable, fByPosition: false, ref mii);
+                }
             }
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusColloquial, $"口语模式\t{_colloquialDisplay}");
@@ -157,6 +169,64 @@ internal sealed class TrayIconManager : IDisposable
         finally
         {
             Win32Interop.DestroyMenu(menu);
+            if (greenDotBitmap != 0)
+            {
+                Win32Interop.DeleteObject(greenDotBitmap);
+            }
+        }
+    }
+
+    private static nint CreateGreenDotBitmap()
+    {
+        const int size = 12;
+        const int bytesPerPixel = 4;
+        const double center = (size - 1) / 2.0;
+        const double radius = 4.0;
+        var pixels = new byte[size * size * bytesPerPixel];
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                var dx = x - center;
+                var dy = y - center;
+                var distance = Math.Sqrt(dx * dx + dy * dy);
+                var coverage = Math.Clamp(radius + 0.5 - distance, 0.0, 1.0);
+                var alpha = (int)Math.Round(coverage * 255);
+                var offset = (y * size + x) * bytesPerPixel;
+
+                // Premultiplied BGRA for #22C55E.
+                pixels[offset] = (byte)(0x5E * alpha / 255);
+                pixels[offset + 1] = (byte)(0xC5 * alpha / 255);
+                pixels[offset + 2] = (byte)(0x22 * alpha / 255);
+                pixels[offset + 3] = (byte)alpha;
+            }
+        }
+
+        var info = new Win32Interop.BITMAPINFO
+        {
+            bmiHeader = new Win32Interop.BITMAPINFOHEADER
+            {
+                biSize = (uint)Marshal.SizeOf<Win32Interop.BITMAPINFOHEADER>(),
+                biWidth = size,
+                biHeight = -size,
+                biPlanes = 1,
+                biBitCount = bytesPerPixel * 8,
+                biCompression = Win32Interop.BiRgb
+            }
+        };
+        var bitmap = Win32Interop.CreateDIBSection(0, ref info, Win32Interop.DibRgbColors, out var bits, 0, 0);
+        if (bitmap == 0) return 0;
+
+        try
+        {
+            Marshal.Copy(pixels, 0, bits, pixels.Length);
+            return bitmap;
+        }
+        catch
+        {
+            Win32Interop.DeleteObject(bitmap);
+            throw;
         }
     }
 

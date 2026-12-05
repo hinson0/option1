@@ -70,6 +70,10 @@ internal static class Win32Interop
     public const uint MfSeparator = 0x00000800;
     public const uint MfGrayed = 0x00000001;
     public const uint MfDisabled = 0x00000002;
+    public const uint MiimBitmap = 0x00000080;
+
+    public const uint BiRgb = 0;
+    public const uint DibRgbColors = 0;
 
     public const uint TpmRightAlign = 0x0008;
     public const uint TpmBottomAlign = 0x0020;
@@ -193,12 +197,25 @@ internal static class Win32Interop
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool AppendMenuW(nint hMenu, uint uFlags, nuint uIDNewItem, string? lpNewItem);
 
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetMenuItemInfoW(
+        nint hMenu, uint item, [MarshalAs(UnmanagedType.Bool)] bool fByPosition, [In] ref MENUITEMINFOW mii);
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern int TrackPopupMenuEx(nint hmenu, uint fuFlags, int x, int y, nint hwnd, nint lptpm);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool DestroyMenu(nint hMenu);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    public static extern nint CreateDIBSection(
+        nint hdc, [In] ref BITMAPINFO bitmapInfo, uint usage, out nint bits, nint hSection, uint offset);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DeleteObject(nint hObject);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern nint LoadImageW(nint hInst, string name, uint type, int cx, int cy, uint fuLoad);
@@ -347,6 +364,46 @@ internal static class Win32Interop
         public uint uMsg;
         public ushort wParamL;
         public ushort wParamH;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MENUITEMINFOW
+    {
+        public uint cbSize;
+        public uint fMask;
+        public uint fType;
+        public uint fState;
+        public uint wID;
+        public nint hSubMenu;
+        public nint hbmpChecked;
+        public nint hbmpUnchecked;
+        public nuint dwItemData;
+        public nint dwTypeData;
+        public uint cch;
+        public nint hbmpItem;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFO
+    {
+        public BITMAPINFOHEADER bmiHeader;
+        public uint bmiColors; // One RGBQUAD placeholder. A 32-bit BI_RGB bitmap has no color table.
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

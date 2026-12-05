@@ -324,6 +324,43 @@ struct UpdateTests {
         )
     }
 
+    @Test("Automatic check scheduling uses the later of the last success and last attempt")
+    func automaticCheckThrottleUsesLatestTimestamp() {
+        let now = Date(timeIntervalSince1970: 1_765_100_000)
+        let justUnderFourHours = now.addingTimeInterval(-239 * 60)
+        let exactlyFourHours = now.addingTimeInterval(-240 * 60)
+        let older = now.addingTimeInterval(-300 * 60)
+        let lastCheckDates: [Date?] = [nil, older]
+
+        for lastCheckDate in lastCheckDates {
+            #expect(!UpdateInstallerPlan.shouldPerformAutomaticCheck(
+                autoCheckEnabled: true,
+                lastCheckDate: lastCheckDate,
+                lastAttemptDate: justUnderFourHours,
+                now: now
+            ))
+            #expect(UpdateInstallerPlan.shouldPerformAutomaticCheck(
+                autoCheckEnabled: true,
+                lastCheckDate: lastCheckDate,
+                lastAttemptDate: exactlyFourHours,
+                now: now
+            ))
+        }
+
+        #expect(!UpdateInstallerPlan.shouldPerformAutomaticCheck(
+            autoCheckEnabled: true,
+            lastCheckDate: justUnderFourHours,
+            lastAttemptDate: older,
+            now: now
+        ))
+        #expect(UpdateInstallerPlan.shouldPerformAutomaticCheck(
+            autoCheckEnabled: true,
+            lastCheckDate: exactlyFourHours,
+            lastAttemptDate: older,
+            now: now
+        ))
+    }
+
     @Test("Swap script atomically replaces bundle and rolls back cleanly on failure")
     func swapScriptReplaceAndRollback() throws {
         let fm = FileManager.default

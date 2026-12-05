@@ -44,6 +44,7 @@ internal sealed class AppUpdater : IDisposable
 
     private CancellationTokenSource? _scheduleCts;
     private CancellationTokenSource? _activeCts;
+    private DateTimeOffset? _lastAutoAttemptUtc;
 
     public AppUpdateStatus Status { get; private set; } = AppUpdateStatus.Idle.Instance;
 
@@ -100,8 +101,10 @@ internal sealed class AppUpdater : IDisposable
                 {
                     var policy = policyProvider();
                     if (!Status.IsBusy &&
-                        UpdateInstallerPlan.ShouldPerformAutomaticCheck(policy.Enabled, policy.LastCheckUtc, DateTimeOffset.UtcNow))
+                        UpdateInstallerPlan.ShouldPerformAutomaticCheck(
+                            policy.Enabled, policy.LastCheckUtc, DateTimeOffset.UtcNow, lastAttemptUtc: _lastAutoAttemptUtc))
                     {
+                        _lastAutoAttemptUtc = DateTimeOffset.UtcNow;
                         await PerformCheckAsync(userInitiated: false, onCheckSucceeded, cts.Token).ConfigureAwait(false);
                     }
                     await Task.Delay(TimeSpan.FromMinutes(30), cts.Token).ConfigureAwait(false);

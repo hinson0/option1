@@ -145,6 +145,29 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void AutomaticCheckThrottleUsesLatestTimestamp()
+    {
+        var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
+        var justUnderFourHours = now.AddMinutes(-239);
+        var exactlyFourHours = now.AddHours(-4);
+        var older = now.AddHours(-5);
+        DateTimeOffset?[] lastChecks = [null, older];
+
+        foreach (var lastCheckUtc in lastChecks)
+        {
+            Assert.False(UpdateInstallerPlan.ShouldPerformAutomaticCheck(
+                true, lastCheckUtc, now, lastAttemptUtc: justUnderFourHours));
+            Assert.True(UpdateInstallerPlan.ShouldPerformAutomaticCheck(
+                true, lastCheckUtc, now, lastAttemptUtc: exactlyFourHours));
+        }
+
+        Assert.False(UpdateInstallerPlan.ShouldPerformAutomaticCheck(
+            true, justUnderFourHours, now, lastAttemptUtc: older));
+        Assert.True(UpdateInstallerPlan.ShouldPerformAutomaticCheck(
+            true, exactlyFourHours, now, lastAttemptUtc: older));
+    }
+
+    [Fact]
     public void UpdateInstallerPlanEnforcesThrottleEligibilityAndSilentArgs()
     {
         var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");

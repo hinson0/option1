@@ -40,7 +40,7 @@ enum Option1Theme {
     static let accentSoft = Color(nsColor: dynamic(dark: 0x2563EB, light: 0x1D4ED8, darkAlpha: 0.20, lightAlpha: 0.10))
     static let accentBorder = Color(nsColor: dynamic(dark: 0x82B1FF, light: 0x1D4ED8, darkAlpha: 0.42, lightAlpha: 0.38))
 
-    static let statusGreenNS = dynamic(dark: 0x32D583, light: 0x15803D)
+    static let statusGreenNS = dynamic(dark: 0x32D583, light: 0x166534)
     static let statusGreen = Color(nsColor: statusGreenNS)
     static let statusGreenFill = Color(nsColor: dynamic(dark: 0x15803D, light: 0x15803D))
     static let statusGreenSoft = Color(nsColor: dynamic(dark: 0x32D583, light: 0x15803D, darkAlpha: 0.14, lightAlpha: 0.12))

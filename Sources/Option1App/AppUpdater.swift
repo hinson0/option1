@@ -50,6 +50,7 @@ final class AppUpdater {
 
     private var scheduleTask: Task<Void, Never>?
     private var activeTask: Task<Void, Never>?
+    private var lastAutoAttemptDate: Date?
 
     init(
         client: GitHubReleaseClient = GitHubReleaseClient(),
@@ -95,8 +96,10 @@ final class AppUpdater {
                 if !self.status.isBusy,
                    UpdateInstallerPlan.shouldPerformAutomaticCheck(
                        autoCheckEnabled: policy.enabled,
-                       lastCheckDate: policy.lastCheckDate
+                       lastCheckDate: policy.lastCheckDate,
+                       lastAttemptDate: self.lastAutoAttemptDate
                    ) {
+                    self.lastAutoAttemptDate = Date()
                     await self.performCheck(userInitiated: false, onCheckSucceeded: onCheckSucceeded)
                 }
                 // Re-evaluate the 4-hour check window every 30 minutes.
