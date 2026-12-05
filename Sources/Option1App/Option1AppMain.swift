@@ -107,6 +107,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        viewModel.stopMonitoring()
         hotkeyManager.unregisterAll()
     }
 

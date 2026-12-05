@@ -15,7 +15,7 @@ struct ConfigTests {
         #expect(config.translation.direction == .auto)
         #expect(config.translation.showCardOnReadOnly == true)
         #expect(config.ui.appearance == .dark)
-        #expect(config.ui.menuBarClickAction == .openMainWindow)
+        #expect(config.ui.menuBarClickAction == .showQuickMenu)
         #expect(config.ui.hudPosition == .bottomCenter)
         #expect(config.update.autoCheckEnabled == true)
         #expect(config.update.lastCheckDate == nil)
@@ -201,5 +201,17 @@ struct ConfigTests {
         let loaded = store.load()
         #expect(loaded.update.autoCheckEnabled == false)
         #expect(loaded.update.lastCheckDate == checkedAt)
+    }
+
+    @Test("UIConfig defaults missing menuBarClickAction to showQuickMenu while preserving explicit openMainWindow")
+    func menuBarClickActionDefaultAndBackwardCompatibility() throws {
+        let missingFieldData = Data("{\"appearance\":\"light\"}".utf8)
+        let decodedMissing = try JSONDecoder().decode(UIConfig.self, from: missingFieldData)
+        #expect(decodedMissing.appearance == .light)
+        #expect(decodedMissing.menuBarClickAction == .showQuickMenu)
+
+        let explicitOldData = Data("{\"menuBarClickAction\":\"openMainWindow\"}".utf8)
+        let decodedExplicit = try JSONDecoder().decode(UIConfig.self, from: explicitOldData)
+        #expect(decodedExplicit.menuBarClickAction == .openMainWindow)
     }
 }

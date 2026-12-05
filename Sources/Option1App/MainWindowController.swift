@@ -21,6 +21,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             viewModel.selectTab(tab)
         }
         viewModel.refreshSystemState()
+        viewModel.setMainWindowVisible(true)
         Option1Theme.applyApplicationAppearance(viewModel.config.ui.appearance)
 
         let window = ensureWindow()
@@ -31,6 +32,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func hide() {
         viewModel.endRecording()
         viewModel.revealAPIKey = false
+        viewModel.setMainWindowVisible(false)
         window?.orderOut(nil)
     }
 
@@ -72,8 +74,22 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         viewModel.endRecording()
         viewModel.revealAPIKey = false
+        viewModel.setMainWindowVisible(false)
         sender.orderOut(nil)
         return false
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        viewModel.refreshSystemState()
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        viewModel.setMainWindowVisible(false)
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        viewModel.refreshSystemState()
+        viewModel.setMainWindowVisible(true)
     }
 
     func windowDidResignKey(_ notification: Notification) {

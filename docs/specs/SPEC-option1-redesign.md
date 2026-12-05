@@ -24,7 +24,7 @@ Interactive Prototype: `.impeccable/mocks/option1-design-v1.html`
      - 确认只读且有手动选区（仅抓 `Cmd+C`，**不**触发 `Cmd+A` 避免全选整个网页！）→ 翻译并弹出悬浮译文卡片；
      - 无法确定是否可编辑（如部分 Electron 应用）且为未选中状态 → 按原有输入框原地直替路径执行；若有选区且 AX 明确报告为 `AXStaticText` / `AXWebArea` / `AXScrollArea` 等非输入角色 → 走只读译文浮卡（浮卡内也可在必要时提供手动「复制」）。
 4. **翻译方向默认走「自动中英互译」**：在「快捷翻译」页提供 `翻译方向` 配置（默认 `自动中英互译`：输入主要为中文/中英混输时译为目标风格英文，输入主要为英文时译为自然中文；可切为 `固定译为英文` 保留 V1 行为）。
-5. **菜单栏点击行为**：默认点击菜单栏图标打开/激活 `option1` 独立主窗口；可在「通用与外观」切换为「弹出轻量快捷菜单」（含快速切 Persona、打开主窗口、退出），并保留 `LSUIElement = true`（无 Dock 图标）。
+5. **菜单栏点击行为**：默认点击菜单栏图标弹出「轻量快捷菜单」（含快速切 Persona、打开主窗口、退出）；可在「通用与外观」切换为直接打开/激活 `option1` 独立主窗口，并保留 `LSUIElement = true`（无 Dock 图标）。
 6. **零第三方依赖与 CLT 直编不变**：继续纯 Swift 6 + Apple 原生框架（`AppKit`/`SwiftUI`/`Carbon`/`ApplicationServices`/`CoreGraphics`），无需 Xcode.app。
 
 ## 现有行为（Current Behavior）

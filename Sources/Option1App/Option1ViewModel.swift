@@ -114,6 +114,7 @@ final class Option1ViewModel: ObservableObject {
     private var keyMonitor: Any?
     private var connectionTestTask: Task<Void, Never>?
     private var previewDemoTask: Task<Void, Never>?
+    private var accessibilityMonitor: AccessibilityPermissionMonitor?
 
     init(
         configStore: ConfigStore,
@@ -129,6 +130,18 @@ final class Option1ViewModel: ObservableObject {
         self.onQuit = onQuit
         self.config = configStore.load()
         refreshSystemState()
+
+        let monitor = AccessibilityPermissionMonitor(
+            isTrusted: accessibilityTrusted,
+            onAppDidBecomeActive: { [weak self] in
+                self?.refreshSystemState()
+            },
+            onAccessibilityCheck: { [weak self] in
+                self?.refreshAccessibilityStatus()
+            }
+        )
+        self.accessibilityMonitor = monitor
+        monitor.start()
     }
 
     var hasEffectiveAPIKey: Bool {
@@ -226,9 +239,28 @@ final class Option1ViewModel: ObservableObject {
         selectedTab = tab
     }
 
+    func refreshAccessibilityStatus() {
+        let trusted = SystemTextInteractor.isAccessibilityTrusted()
+        if accessibilityTrusted != trusted {
+            accessibilityTrusted = trusted
+        }
+        accessibilityMonitor?.updateTrust(trusted)
+    }
+
     func refreshSystemState() {
-        accessibilityTrusted = SystemTextInteractor.isAccessibilityTrusted()
+        refreshAccessibilityStatus()
         launchAtLogin = launchAtLoginManager.isEnabled
+    }
+
+    func setMainWindowVisible(_ visible: Bool) {
+        if visible {
+            refreshAccessibilityStatus()
+        }
+        accessibilityMonitor?.setMainWindowVisible(visible)
+    }
+
+    func stopMonitoring() {
+        accessibilityMonitor?.stop()
     }
 
     func selectPreset(_ preset: PersonaPreset) {
@@ -451,8 +483,23 @@ final class Option1ViewModel: ObservableObject {
     }
 
     func requestAccessibilityPermission() {
-        SystemTextInteractor.promptAccessibilityPermission()
-        SystemTextInteractor.openAccessibilitySettings()
+        let trusted = SystemTextInteractor.isAccessibilityTrusted()
+        if accessibilityTrusted != trusted {
+            accessibilityTrusted = trusted
+        }
+
+        let action = accessibilityMonitor?.decideRequestAction(currentTrusted: trusted)
+            ?? (trusted ? .alreadyTrusted : .promptAndOpenSettings)
+
+        switch action {
+        case .alreadyTrusted:
+            return
+        case .promptAndOpenSettings:
+            SystemTextInteractor.promptAccessibilityPermission()
+            SystemTextInteractor.openAccessibilitySettings()
+        case .openSettingsOnly:
+            SystemTextInteractor.openAccessibilitySettings()
+        }
     }
 
     func mode(for selection: ActivePersonaSelection) -> TranslationMode {

@@ -286,7 +286,7 @@ public struct UIConfig: Codable, Equatable, Sendable {
 
     public init(
         appearance: AppAppearance = .dark,
-        menuBarClickAction: MenuBarClickAction = .openMainWindow,
+        menuBarClickAction: MenuBarClickAction = .showQuickMenu,
         hudPosition: HUDPosition = .bottomCenter
     ) {
         self.appearance = appearance
@@ -305,7 +305,7 @@ public struct UIConfig: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.appearance = (try? container.decode(AppAppearance.self, forKey: .appearance)) ?? .dark
-        self.menuBarClickAction = (try? container.decode(MenuBarClickAction.self, forKey: .menuBarClickAction)) ?? .openMainWindow
+        self.menuBarClickAction = (try? container.decode(MenuBarClickAction.self, forKey: .menuBarClickAction)) ?? .showQuickMenu
         self.hudPosition = (try? container.decode(HUDPosition.self, forKey: .hudPosition)) ?? .bottomCenter
     }
 }
