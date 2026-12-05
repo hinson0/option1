@@ -64,6 +64,7 @@ internal static class Win32Interop
     public const uint NifMessage = 0x00000001;
     public const uint NifIcon = 0x00000002;
     public const uint NifTip = 0x00000004;
+    public const uint NifShowTip = 0x00000080;
 
     public const uint MfString = 0x00000000;
     public const uint MfSeparator = 0x00000800;

@@ -13,7 +13,6 @@ internal sealed class TrayIconManager : IDisposable
     private const uint MenuStatusPersona = 1004;
     private const uint MenuQuit = 1005;
     private const uint MenuStatusPopup = 1006;
-    private const uint NifShowTip = 0x00000080;
 
     private readonly NativeMessageWindow _messageWindow;
     private nint _hIcon;
@@ -75,7 +74,7 @@ internal sealed class TrayIconManager : IDisposable
     {
         if (_added) return;
         var data = CreateNotifyData();
-        data.uFlags = Win32Interop.NifMessage | Win32Interop.NifTip | NifShowTip | (_hIcon != 0 ? Win32Interop.NifIcon : 0u);
+        data.uFlags = Win32Interop.NifMessage | Win32Interop.NifTip | Win32Interop.NifShowTip | (_hIcon != 0 ? Win32Interop.NifIcon : 0u);
         data.uCallbackMessage = Win32Interop.WmAppTray;
         data.hIcon = _hIcon;
         data.szTip = BuildTooltipText();
@@ -92,7 +91,7 @@ internal sealed class TrayIconManager : IDisposable
     {
         if (!_added) return;
         var data = CreateNotifyData();
-        data.uFlags = Win32Interop.NifTip | NifShowTip;
+        data.uFlags = Win32Interop.NifTip | Win32Interop.NifShowTip;
         data.szTip = BuildTooltipText();
         Win32Interop.Shell_NotifyIconW(Win32Interop.NimModify, ref data);
     }

@@ -7,6 +7,8 @@ import Option1Core
 final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var lastStatusIconBusyState: Bool?
+    private var hotkeyTriggerVersion: Int = 0
+    private var resultPanelFocusReturnTask: Task<Void, Never>?
 
     private let configStore = ConfigStore()
     private let hotkeyManager = HotkeyManager()
@@ -95,8 +97,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             Task { await statusHUD.showError("快捷键注册失败") }
         }
 
-        // Open main window on launch if initial setup is incomplete or user requests it
-        if !viewModel.accessibilityTrusted || !viewModel.hasEffectiveAPIKey {
+        if !viewModel.accessibilityTrusted || !viewModel.hasEffectiveAPIKey || viewModel.hotkeyError != nil {
             mainWindowController.showAndActivate()
         }
 
@@ -201,6 +202,8 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleHotkeyTrigger(_ slot: HotkeySlot) {
+        hotkeyTriggerVersion += 1
+        let triggerVersion = hotkeyTriggerVersion
         let latest = viewModel.config
         let (mode, presentation): (TranslationMode, TranslationPresentation) = switch slot {
         case .colloquial:
@@ -211,12 +214,22 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             (latest.persona.resolvedMode, .resultCard)
         }
 
-        Task {
-            let needsFocusReturn = resultPanel.isVisible && NSApp.isActive
-            await resultPanel.hide(restorePreviousApp: needsFocusReturn)
-            if needsFocusReturn {
-                try? await Task.sleep(for: .milliseconds(60))
+        Task { @MainActor in
+            // The panel may already be hidden while focus is still returning.
+            if resultPanelFocusReturnTask == nil, resultPanel.isVisible {
+                if NSApp.isActive {
+                    resultPanelFocusReturnTask = Task { @MainActor in
+                        await resultPanel.hide(restorePreviousApp: true)
+                        try? await Task.sleep(for: .milliseconds(60))
+                        resultPanelFocusReturnTask = nil
+                    }
+                } else {
+                    await resultPanel.hide(restorePreviousApp: false)
+                }
             }
+
+            await resultPanelFocusReturnTask?.value
+            guard triggerVersion == hotkeyTriggerVersion else { return }
             await coordinator.trigger(mode: mode, config: latest, presentation: presentation)
         }
     }

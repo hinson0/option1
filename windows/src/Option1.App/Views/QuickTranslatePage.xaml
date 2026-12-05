@@ -190,10 +190,11 @@
                                    FontSize="13.5"
                                    FontWeight="Medium"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="在网页、PDF 等只读区按快捷键时展示不污染剪贴板的轻量浮卡。"
+                        <TextBlock x:Name="ReadOnlyCardSubtitle"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Margin="0,3,0,0" />
+                                   Margin="0,3,0,0"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                     <CheckBox x:Name="ReadOnlyCardToggle"
                               Grid.Column="1"

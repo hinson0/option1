@@ -62,6 +62,7 @@ public partial class QuickTranslatePage : UserControl
         EditableDemoTitle.Text = $"输入框按 {_vm.ColloquialBinding.CompactDisplayString} / {_vm.PersonaBinding.CompactDisplayString}";
         PopupDemoTitle.Text = $"浮窗对照按 {_vm.PopupBinding.CompactDisplayString}";
         PersonaRowTitle.Text = $"风格预设快捷键（当前：{_vm.ActivePersonaDisplayName}）";
+        ReadOnlyCardSubtitle.Text = $"仅控制 {_vm.ColloquialBinding.CompactDisplayString} / {_vm.PersonaBinding.CompactDisplayString} 在网页、PDF 等只读区域的自动弹卡。{_vm.PopupBinding.CompactDisplayString} 独立触发浮窗对照。";
         ReadOnlyCardToggle.IsChecked = _vm.ShowCardOnReadOnly;
 
         foreach (ComboBoxItem item in DirectionCombo.Items)

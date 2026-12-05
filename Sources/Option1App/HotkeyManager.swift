@@ -22,7 +22,7 @@ final class HotkeyManager {
 
     private var eventHandlerRef: EventHandlerRef?
     private var hotKeyRefs: [HotkeySlot: EventHotKeyRef] = [:]
-    private var activeConfig: HotkeyConfig = .default
+    private var activeConfig: HotkeyConfig?
     private var isSuspended = false
 
     var onTrigger: (@MainActor (HotkeySlot) -> Void)?
@@ -37,25 +37,30 @@ final class HotkeyManager {
 
     func apply(_ newConfig: HotkeyConfig) throws {
         let previousConfig = activeConfig
-        unregisterAll()
+        let (bindings, validationErrors) = validatedBindings(in: newConfig)
+        if previousConfig != nil,
+           let error = validationErrors.first(where: { $0 == .duplicateSlot }) ?? validationErrors.first {
+            throw Option1Error.hotkeyRegistrationFailed(error.message)
+        }
 
         if isSuspended {
             activeConfig = newConfig
             return
         }
 
-        do {
-            for slot in HotkeySlot.allCases {
-                try registerSlot(slot, binding: newConfig[keyPath: slot.bindingKeyPath])
-            }
-            activeConfig = newConfig
-        } catch {
+        unregisterAll()
+        let registrationErrors = registerBindings(bindings, stopOnFailure: previousConfig != nil)
+        if let previousConfig, let error = registrationErrors.first {
             unregisterAll()
-            // Attempt to restore every slot even if one previous binding is unavailable.
-            for slot in HotkeySlot.allCases {
-                try? registerSlot(slot, binding: previousConfig[keyPath: slot.bindingKeyPath])
-            }
-            throw error
+            _ = registerBindings(validatedBindings(in: previousConfig).bindings)
+            throw Option1Error.hotkeyRegistrationFailed(error)
+        }
+
+        // Keep successful startup registrations even when other slots fail.
+        activeConfig = newConfig
+        let errors = validationErrors.map(\.message) + registrationErrors
+        if !errors.isEmpty {
+            throw Option1Error.hotkeyRegistrationFailed(errors.joined(separator: "；"))
         }
     }
 
@@ -68,7 +73,9 @@ final class HotkeyManager {
     func resume() {
         guard isSuspended else { return }
         isSuspended = false
-        try? apply(activeConfig)
+        if let activeConfig {
+            _ = registerBindings(validatedBindings(in: activeConfig).bindings)
+        }
     }
 
     func unregisterAll() {
@@ -78,7 +85,38 @@ final class HotkeyManager {
         hotKeyRefs.removeAll()
     }
 
-    private func registerSlot(_ slot: HotkeySlot, binding: HotkeyBinding) throws {
+    private func validatedBindings(in config: HotkeyConfig)
+        -> (bindings: [(HotkeySlot, HotkeyBinding)], errors: [HotkeyBinding.ValidationError]) {
+        var bindings: [(HotkeySlot, HotkeyBinding)] = []
+        var seen = Set<HotkeyBinding>()
+        var errors: [HotkeyBinding.ValidationError] = []
+        for slot in HotkeySlot.allCases {
+            var binding = config[keyPath: slot.bindingKeyPath]
+            // Match the modifiers that Carbon actually registers.
+            binding.modifiers.formIntersection([.command, .option, .control, .shift])
+            if let error = binding.validate() {
+                errors.append(error)
+            } else if seen.insert(binding).inserted {
+                bindings.append((slot, binding))
+            } else {
+                errors.append(.duplicateSlot)
+            }
+        }
+        return (bindings, errors)
+    }
+
+    private func registerBindings(_ bindings: [(HotkeySlot, HotkeyBinding)], stopOnFailure: Bool = false) -> [String] {
+        var errors: [String] = []
+        for (slot, binding) in bindings {
+            if !registerSlot(slot, binding: binding) {
+                errors.append("快捷键 \(binding.displayString) 注册失败（可能已被占用）")
+                if stopOnFailure { break }
+            }
+        }
+        return errors
+    }
+
+    private func registerSlot(_ slot: HotkeySlot, binding: HotkeyBinding) -> Bool {
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: Self.signature, id: slot.rawValue)
         let status = RegisterEventHotKey(
@@ -89,10 +127,9 @@ final class HotkeyManager {
             0,
             &ref
         )
-        guard status == noErr, let validRef = ref else {
-            throw Option1Error.hotkeyRegistrationFailed("快捷键 \(binding.displayString) 注册失败（可能已被占用）")
-        }
+        guard status == noErr, let validRef = ref else { return false }
         hotKeyRefs[slot] = validRef
+        return true
     }
 
     private func installHandler() {

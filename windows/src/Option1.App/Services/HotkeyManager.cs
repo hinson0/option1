@@ -41,11 +41,19 @@ internal sealed class HotkeyManager : IDisposable
         {
             errors.Add($"口语快捷键 {config.Colloquial.CompactDisplayString} 注册失败（可能被其他软件占用）");
         }
-        if (!RegisterSlot(PersonaSlotId, config.Persona))
+        if (config.Persona == config.Colloquial)
+        {
+            errors.Add($"风格快捷键 {config.Persona.CompactDisplayString} 与其他槽位重复");
+        }
+        else if (!RegisterSlot(PersonaSlotId, config.Persona))
         {
             errors.Add($"风格快捷键 {config.Persona.CompactDisplayString} 注册失败（可能被其他软件占用）");
         }
-        if (!RegisterSlot(PopupSlotId, config.Popup))
+        if (config.Popup == config.Colloquial || config.Popup == config.Persona)
+        {
+            errors.Add($"浮窗对照快捷键 {config.Popup.CompactDisplayString} 与其他槽位重复");
+        }
+        else if (!RegisterSlot(PopupSlotId, config.Popup))
         {
             errors.Add($"浮窗对照快捷键 {config.Popup.CompactDisplayString} 注册失败（可能被其他软件占用）");
         }
