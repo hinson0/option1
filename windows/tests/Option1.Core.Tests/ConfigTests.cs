@@ -1,0 +1,137 @@
+using System.Text.Json;
+using Option1.Core;
+using Xunit;
+
+namespace Option1.Core.Tests;
+
+public sealed class ConfigTests : IDisposable
+{
+    private readonly string _tempDir;
+
+    public ConfigTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"option1-config-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DefaultsMatchMacOSContractAndWindowsHotkeys()
+    {
+        var cfg = AppConfig.Default;
+
+        Assert.Equal("https://api.deepseek.com/v1", cfg.Api.BaseUrl);
+        Assert.Equal("deepseek-chat", cfg.Api.Model);
+        Assert.Equal("", cfg.Api.ApiKey);
+        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience), cfg.Persona.Selection);
+        Assert.Equal(0x31u, cfg.Hotkeys.Colloquial.VirtualKeyCode);
+        Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.Colloquial.Modifiers);
+        Assert.Equal(0x32u, cfg.Hotkeys.Persona.VirtualKeyCode);
+        Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.Persona.Modifiers);
+        Assert.Equal(TranslationDirection.Auto, cfg.Translation.Direction);
+        Assert.True(cfg.Translation.ShowCardOnReadOnly);
+        Assert.Equal(AppAppearance.Dark, cfg.Ui.Appearance);
+        Assert.Equal(TrayClickAction.ShowQuickMenu, cfg.Ui.TrayClickAction);
+        Assert.Equal(HudPosition.BottomCenter, cfg.Ui.HudPosition);
+        Assert.True(cfg.Update.AutoCheckEnabled);
+        Assert.Null(cfg.Update.LastCheckUtc);
+    }
+
+    [Fact]
+    public void ResolveApiKeyUsesStoredFirstAndEnvOnlyForOfficialDeepSeek()
+    {
+        var env = new Dictionary<string, string> { ["DEEPSEEK_API_KEY"] = "env-secret" };
+
+        var stored = new ApiConfig("  stored-key  ", ApiConfig.DefaultBaseUrl, ApiConfig.DefaultModel);
+        Assert.Equal("stored-key", stored.ResolveApiKey(env));
+
+        var official = new ApiConfig("", "https://api.deepseek.com/v1", ApiConfig.DefaultModel);
+        Assert.Equal("env-secret", official.ResolveApiKey(env));
+
+        var thirdParty = new ApiConfig("", "https://api.openai.com/v1", "gpt-4o-mini");
+        Assert.Equal("", thirdParty.ResolveApiKey(env));
+
+        var insecureOfficial = new ApiConfig("", "http://api.deepseek.com/v1", ApiConfig.DefaultModel);
+        Assert.Equal("", insecureOfficial.ResolveApiKey(env));
+    }
+
+    [Fact]
+    public void SaveAndLoadRoundTripsConfigAndSurvivesCorruptOrPartialJson()
+    {
+        var path = Path.Combine(_tempDir, "option1", "config.json");
+        var store = new ConfigStore(path);
+
+        var missing = store.Load();
+        Assert.Equal(AppConfig.Default, missing);
+
+        var custom = AppConfig.Default with
+        {
+            Api = new ApiConfig("sk-test", "https://example.com/v1", "custom-model"),
+            Persona = PersonaConfig.Default with
+            {
+                Selection = ActivePersonaSelection.Custom.Instance,
+                CustomText = "Translate like a release note"
+            },
+            Translation = new TranslationBehaviorConfig(TranslationDirection.ToEnglish, false),
+            Ui = new UiConfig(AppAppearance.Light, TrayClickAction.OpenMainWindow, HudPosition.NearCursor),
+            Update = new UpdateConfig(false, DateTimeOffset.Parse("2026-12-01T00:00:00Z"))
+        };
+
+        store.Save(custom);
+        var loaded = store.Load();
+        Assert.Equal(custom.Api, loaded.Api);
+        Assert.Equal(ActivePersonaSelection.Custom.Instance, loaded.Persona.Selection);
+        Assert.Equal("Translate like a release note", loaded.Persona.CustomText);
+        Assert.Equal(custom.Translation, loaded.Translation);
+        Assert.Equal(custom.Ui, loaded.Ui);
+        Assert.Equal(custom.Update, loaded.Update);
+
+        // Unknown legacy preset falls back to ComputerScience cleanly
+        File.WriteAllText(path, """
+            {
+              "persona": {
+                "selection": { "preset": { "_0": "legacyRemovedPreset" } }
+              }
+            }
+            """);
+        var migrated = store.Load();
+        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience), migrated.Persona.Selection);
+        Assert.Equal(HotkeyBinding.DefaultColloquial, migrated.Hotkeys.Colloquial);
+        Assert.True(migrated.Update.AutoCheckEnabled);
+
+        // Corrupt JSON safely returns Default
+        File.WriteAllText(path, "{not valid json");
+        Assert.Equal(AppConfig.Default, store.Load());
+    }
+
+    [Fact]
+    public void PersonaConfigCustomizeResetAndResolveWorkCorrectly()
+    {
+        var persona = PersonaConfig.Default;
+        Assert.False(persona.CanResetActivePrompt);
+        Assert.Equal(PersonaPreset.ComputerScience.DefaultInstruction(), persona.ActiveEditorText);
+
+        persona = persona.WithActiveEditorText("Custom CS style");
+        Assert.True(persona.IsPromptCustomized(PersonaPreset.ComputerScience));
+        Assert.True(persona.CanResetActivePrompt);
+
+        var mode = Assert.IsType<TranslationMode.Persona>(persona.ResolvedMode);
+        Assert.Equal("计算机", mode.Label);
+        Assert.Equal("Custom CS style", mode.Instruction);
+
+        persona = persona.WithResetActivePrompt();
+        Assert.False(persona.CanResetActivePrompt);
+        Assert.Equal(PersonaPreset.ComputerScience.DefaultInstruction(), persona.ActiveEditorText);
+
+        // Empty custom falls back to colloquial
+        var emptyCustom = persona with { Selection = ActivePersonaSelection.Custom.Instance, CustomText = "   " };
+        Assert.IsType<TranslationMode.Colloquial>(emptyCustom.ResolvedMode);
+    }
+}

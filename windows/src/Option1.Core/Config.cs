@@ -1,0 +1,469 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Option1.Core;
+
+public sealed record ApiConfig(
+    [property: JsonPropertyName("apiKey")] string ApiKey,
+    [property: JsonPropertyName("baseURL")] string BaseUrl,
+    [property: JsonPropertyName("model")] string Model)
+{
+    public const string DefaultBaseUrl = "https://api.deepseek.com/v1";
+    public const string DefaultModel = "deepseek-chat";
+
+    public ApiConfig()
+        : this("", DefaultBaseUrl, DefaultModel)
+    {
+    }
+
+    public static ApiConfig Default { get; } = new();
+
+    [JsonIgnore]
+    public bool IsOfficialDeepSeekEndpoint
+    {
+        get
+        {
+            var trimmed = (BaseUrl ?? string.Empty).Trim();
+            if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            {
+                return false;
+            }
+            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            var host = uri.Host.ToLowerInvariant();
+            return host == "api.deepseek.com" || host == "deepseek.com" || host.EndsWith(".deepseek.com", StringComparison.Ordinal);
+        }
+    }
+
+    public string ResolveApiKey(IReadOnlyDictionary<string, string>? environment = null)
+    {
+        var stored = (ApiKey ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(stored))
+        {
+            return stored;
+        }
+        if (!IsOfficialDeepSeekEndpoint)
+        {
+            return string.Empty;
+        }
+        if (environment is not null)
+        {
+            return environment.TryGetValue("DEEPSEEK_API_KEY", out var envVal)
+                ? (envVal ?? string.Empty).Trim()
+                : string.Empty;
+        }
+        return (Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY") ?? string.Empty).Trim();
+    }
+}
+
+[JsonConverter(typeof(ActivePersonaSelectionJsonConverter))]
+public abstract record ActivePersonaSelection
+{
+    private ActivePersonaSelection()
+    {
+    }
+
+    public sealed record Preset(PersonaPreset Value) : ActivePersonaSelection;
+
+    public sealed record Custom : ActivePersonaSelection
+    {
+        public static Custom Instance { get; } = new();
+    }
+}
+
+internal sealed class ActivePersonaSelectionJsonConverter : JsonConverter<ActivePersonaSelection>
+{
+    public override ActivePersonaSelection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            reader.Skip();
+            return new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience);
+        }
+
+        using var doc = JsonDocument.ParseValue(ref reader);
+        var root = doc.RootElement;
+        if (root.TryGetProperty("custom", out _))
+        {
+            return ActivePersonaSelection.Custom.Instance;
+        }
+        if (root.TryGetProperty("preset", out var presetElem) &&
+            presetElem.ValueKind == JsonValueKind.Object &&
+            presetElem.TryGetProperty("_0", out var rawElem) &&
+            rawElem.ValueKind == JsonValueKind.String)
+        {
+            var preset = PersonaPresetExtensions.FromRawValue(rawElem.GetString()) ?? PersonaPreset.ComputerScience;
+            return new ActivePersonaSelection.Preset(preset);
+        }
+        return new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience);
+    }
+
+    public override void Write(Utf8JsonWriter writer, ActivePersonaSelection value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        switch (value)
+        {
+            case ActivePersonaSelection.Preset p:
+                writer.WritePropertyName("preset");
+                writer.WriteStartObject();
+                writer.WriteString("_0", p.Value.RawValue());
+                writer.WriteEndObject();
+                break;
+            case ActivePersonaSelection.Custom:
+                writer.WritePropertyName("custom");
+                writer.WriteStartObject();
+                writer.WriteEndObject();
+                break;
+        }
+        writer.WriteEndObject();
+    }
+}
+
+public sealed record PersonaConfig(
+    [property: JsonPropertyName("selection")] ActivePersonaSelection Selection,
+    [property: JsonPropertyName("customText")] string CustomText,
+    [property: JsonPropertyName("presetPrompts")] IReadOnlyDictionary<string, string> PresetPrompts)
+{
+    public PersonaConfig()
+        : this(new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience), "", new Dictionary<string, string>())
+    {
+    }
+
+    public static PersonaConfig Default { get; } = new();
+
+    public string PromptFor(PersonaPreset preset)
+    {
+        if (PresetPrompts is not null && PresetPrompts.TryGetValue(preset.RawValue(), out var prompt))
+        {
+            return prompt;
+        }
+        return preset.DefaultInstruction();
+    }
+
+    public PersonaConfig WithPrompt(string text, PersonaPreset preset)
+    {
+        var next = PresetPrompts is null
+            ? new Dictionary<string, string>()
+            : new Dictionary<string, string>(PresetPrompts);
+        if (text == preset.DefaultInstruction())
+        {
+            next.Remove(preset.RawValue());
+        }
+        else
+        {
+            next[preset.RawValue()] = text;
+        }
+        return this with { PresetPrompts = next };
+    }
+
+    public PersonaConfig WithResetPrompt(PersonaPreset preset)
+    {
+        if (PresetPrompts is null || !PresetPrompts.ContainsKey(preset.RawValue()))
+        {
+            return this;
+        }
+        var next = new Dictionary<string, string>(PresetPrompts);
+        next.Remove(preset.RawValue());
+        return this with { PresetPrompts = next };
+    }
+
+    public bool IsPromptCustomized(PersonaPreset preset)
+    {
+        if (PresetPrompts is null || !PresetPrompts.TryGetValue(preset.RawValue(), out var overrideText))
+        {
+            return false;
+        }
+        return overrideText != preset.DefaultInstruction();
+    }
+
+    [JsonIgnore]
+    public string ActiveEditorText => Selection switch
+    {
+        ActivePersonaSelection.Preset p => PromptFor(p.Value),
+        ActivePersonaSelection.Custom => CustomText ?? string.Empty,
+        _ => string.Empty
+    };
+
+    public PersonaConfig WithActiveEditorText(string newValue) => Selection switch
+    {
+        ActivePersonaSelection.Preset p => WithPrompt(newValue, p.Value),
+        ActivePersonaSelection.Custom => this with { CustomText = newValue },
+        _ => this
+    };
+
+    [JsonIgnore]
+    public bool CanResetActivePrompt => Selection switch
+    {
+        ActivePersonaSelection.Preset p => IsPromptCustomized(p.Value),
+        ActivePersonaSelection.Custom => !string.IsNullOrEmpty(CustomText),
+        _ => false
+    };
+
+    public PersonaConfig WithResetActivePrompt() => Selection switch
+    {
+        ActivePersonaSelection.Preset p => WithResetPrompt(p.Value),
+        ActivePersonaSelection.Custom => this with { CustomText = "" },
+        _ => this
+    };
+
+    [JsonIgnore]
+    public TranslationMode ResolvedColloquialMode =>
+        new TranslationMode.Colloquial(PromptFor(PersonaPreset.Colloquial));
+
+    [JsonIgnore]
+    public TranslationMode ResolvedMode => Selection switch
+    {
+        ActivePersonaSelection.Preset { Value: PersonaPreset.Colloquial } => ResolvedColloquialMode,
+        ActivePersonaSelection.Preset p => new TranslationMode.Persona(p.Value.DisplayName(), PromptFor(p.Value)),
+        ActivePersonaSelection.Custom => string.IsNullOrWhiteSpace(CustomText)
+            ? ResolvedColloquialMode
+            : new TranslationMode.Persona("自定义", CustomText.Trim()),
+        _ => ResolvedColloquialMode
+    };
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<TranslationDirection>))]
+public enum TranslationDirection
+{
+    [JsonStringEnumMemberName("auto")]
+    Auto,
+    [JsonStringEnumMemberName("toEnglish")]
+    ToEnglish
+}
+
+public static class TranslationDirectionExtensions
+{
+    public static string DisplayName(this TranslationDirection direction) => direction switch
+    {
+        TranslationDirection.Auto => "自动中英互译",
+        TranslationDirection.ToEnglish => "固定译为英文",
+        _ => "自动中英互译"
+    };
+}
+
+public sealed record TranslationBehaviorConfig(
+    [property: JsonPropertyName("direction")] TranslationDirection Direction,
+    [property: JsonPropertyName("showCardOnReadOnly")] bool ShowCardOnReadOnly)
+{
+    public TranslationBehaviorConfig()
+        : this(TranslationDirection.Auto, true)
+    {
+    }
+
+    public static TranslationBehaviorConfig Default { get; } = new();
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<AppAppearance>))]
+public enum AppAppearance
+{
+    [JsonStringEnumMemberName("dark")]
+    Dark,
+    [JsonStringEnumMemberName("light")]
+    Light,
+    [JsonStringEnumMemberName("system")]
+    System
+}
+
+public static class AppAppearanceExtensions
+{
+    public static string DisplayName(this AppAppearance appearance) => appearance switch
+    {
+        AppAppearance.Dark => "深色",
+        AppAppearance.Light => "浅色",
+        AppAppearance.System => "跟随系统",
+        _ => "深色"
+    };
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<TrayClickAction>))]
+public enum TrayClickAction
+{
+    [JsonStringEnumMemberName("openMainWindow")]
+    OpenMainWindow,
+    [JsonStringEnumMemberName("showQuickMenu")]
+    ShowQuickMenu
+}
+
+public static class TrayClickActionExtensions
+{
+    public static string DisplayName(this TrayClickAction action) => action switch
+    {
+        TrayClickAction.OpenMainWindow => "打开主窗口",
+        TrayClickAction.ShowQuickMenu => "轻量快捷菜单",
+        _ => "轻量快捷菜单"
+    };
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<HudPosition>))]
+public enum HudPosition
+{
+    [JsonStringEnumMemberName("bottomCenter")]
+    BottomCenter,
+    [JsonStringEnumMemberName("nearCursor")]
+    NearCursor
+}
+
+public static class HudPositionExtensions
+{
+    public static string DisplayName(this HudPosition position) => position switch
+    {
+        HudPosition.BottomCenter => "屏幕底部居中",
+        HudPosition.NearCursor => "跟随当前光标",
+        _ => "屏幕底部居中"
+    };
+}
+
+public sealed record UiConfig(
+    [property: JsonPropertyName("appearance")] AppAppearance Appearance,
+    [property: JsonPropertyName("menuBarClickAction")] TrayClickAction TrayClickAction,
+    [property: JsonPropertyName("hudPosition")] HudPosition HudPosition)
+{
+    public UiConfig()
+        : this(AppAppearance.Dark, TrayClickAction.ShowQuickMenu, HudPosition.BottomCenter)
+    {
+    }
+
+    public static UiConfig Default { get; } = new();
+}
+
+public sealed record UpdateConfig(
+    [property: JsonPropertyName("autoCheckEnabled")] bool AutoCheckEnabled,
+    [property: JsonPropertyName("lastCheckDate")] DateTimeOffset? LastCheckUtc)
+{
+    public UpdateConfig()
+        : this(true, null)
+    {
+    }
+
+    public static UpdateConfig Default { get; } = new();
+}
+
+public sealed record AppConfig(
+    [property: JsonPropertyName("api")] ApiConfig Api,
+    [property: JsonPropertyName("persona")] PersonaConfig Persona,
+    [property: JsonPropertyName("hotkeys")] HotkeyConfig Hotkeys,
+    [property: JsonPropertyName("translation")] TranslationBehaviorConfig Translation,
+    [property: JsonPropertyName("ui")] UiConfig Ui,
+    [property: JsonPropertyName("update")] UpdateConfig Update)
+{
+    public AppConfig()
+        : this(
+            ApiConfig.Default,
+            PersonaConfig.Default,
+            HotkeyConfig.Default,
+            TranslationBehaviorConfig.Default,
+            UiConfig.Default,
+            UpdateConfig.Default)
+    {
+    }
+
+    public static AppConfig Default { get; } = new();
+}
+
+public sealed class ConfigStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
+
+    public string FilePath { get; }
+
+    public ConfigStore(string? filePath = null)
+    {
+        FilePath = string.IsNullOrWhiteSpace(filePath) ? DefaultFilePath() : filePath;
+    }
+
+    public static string DefaultFilePath()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (string.IsNullOrWhiteSpace(appData))
+        {
+            appData = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        }
+        return Path.Combine(appData, "option1", "config.json");
+    }
+
+    public AppConfig Load()
+    {
+        if (!File.Exists(FilePath))
+        {
+            return AppConfig.Default;
+        }
+
+        try
+        {
+            var raw = File.ReadAllText(FilePath, Encoding.UTF8);
+            var doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return AppConfig.Default;
+            }
+            return DecodeResilient(doc.RootElement);
+        }
+        catch
+        {
+            return AppConfig.Default;
+        }
+    }
+
+    public void Save(AppConfig config)
+    {
+        var dir = Path.GetDirectoryName(FilePath);
+        if (!string.IsNullOrWhiteSpace(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        var json = JsonSerializer.Serialize(config, JsonOptions);
+        var tempPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.Move(tempPath, FilePath, overwrite: true);
+    }
+
+    private static AppConfig DecodeResilient(JsonElement root)
+    {
+        var api = TryDeserialize(root, "api", ApiConfig.Default);
+        api = new ApiConfig(
+            api.ApiKey ?? "",
+            string.IsNullOrWhiteSpace(api.BaseUrl) ? ApiConfig.DefaultBaseUrl : api.BaseUrl,
+            string.IsNullOrWhiteSpace(api.Model) ? ApiConfig.DefaultModel : api.Model);
+
+        var rawPersona = TryDeserialize(root, "persona", PersonaConfig.Default);
+        var persona = new PersonaConfig(
+            rawPersona.Selection ?? PersonaConfig.Default.Selection,
+            rawPersona.CustomText ?? "",
+            rawPersona.PresetPrompts ?? new Dictionary<string, string>());
+
+        var rawHotkeys = TryDeserialize(root, "hotkeys", HotkeyConfig.Default);
+        var hotkeys = new HotkeyConfig(
+            rawHotkeys.Colloquial ?? HotkeyBinding.DefaultColloquial,
+            rawHotkeys.Persona ?? HotkeyBinding.DefaultPersona);
+
+        var translation = TryDeserialize(root, "translation", TranslationBehaviorConfig.Default);
+        var ui = TryDeserialize(root, "ui", UiConfig.Default);
+        var update = TryDeserialize(root, "update", UpdateConfig.Default);
+
+        return new AppConfig(api, persona, hotkeys, translation, ui, update);
+    }
+
+    private static T TryDeserialize<T>(JsonElement root, string propertyName, T fallback)
+    {
+        if (!root.TryGetProperty(propertyName, out var prop) || prop.ValueKind != JsonValueKind.Object)
+        {
+            return fallback;
+        }
+        try
+        {
+            return prop.Deserialize<T>(JsonOptions) ?? fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+}
