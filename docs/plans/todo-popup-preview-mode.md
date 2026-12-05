@@ -57,14 +57,14 @@
 **Description:** 在 `Option1App` 侧接入第 3 个热键槽位 `HotkeySlot.popup`：完善 Carbon 热键注册与回滚、将 `⌥3` 触发路由至当前 Persona 风格 + `.resultCard` 呈现、在菜单栏快捷菜单中补充 `浮窗对照` 提示项，并在 `TranslationResultPanel` 头部根据 `payload.presentation` 区分展示「浮窗对照译文」与「只读选区译文」。
 
 **Acceptance criteria:**
-- [ ] `HotkeyManager` 完整支持 3 槽位注册、挂起/恢复与失败回滚
-- [ ] 按 `⌥3` 触发时使用 `latest.persona.resolvedMode` 与 `presentation: .resultCard`；若此前浮窗可见且应用激活，先隐藏并归还焦点再触发抓字
-- [ ] 浮窗由 `⌥3` 唤起时标题显示 `"浮窗对照译文"` 且 badge 为当前 `popup` 快捷键（默认 `⌥3`），由只读自动触发唤起时保持 `"只读选区译文"`
+- [x] `HotkeyManager` 完整支持 3 槽位注册、挂起/恢复与失败回滚
+- [x] 按 `⌥3` 触发时使用 `latest.persona.resolvedMode` 与 `presentation: .resultCard`；若此前浮窗可见且应用激活，先隐藏并归还焦点再触发抓字
+- [x] 浮窗由 `⌥3` 唤起时标题显示 `"浮窗对照译文"` 且 badge 为当前 `popup` 快捷键（默认 `⌥3`），由只读自动触发唤起时保持 `"只读选区译文"`
 
 **Verification:**
-- [ ] Tests pass: `swift test`
-- [ ] Build succeeds: `swift build`
-- [ ] Manual check: 在备忘录/浏览器输入框分别测试「选中局部」与「不选直接触发 `⌥3`」，确认原文未被替换、浮窗显示译文且支持切风格重译与「复制译文」；在网页只读选区测试 `⌥1`/`⌥2` 仍显示「只读选区译文」
+- [x] Tests pass: `swift test`
+- [x] Build succeeds: `swift build`
+- [ ] Manual check: 在备忘录/浏览器输入框分别测试「选中局部」与「不选直接触发 `⌥3`」，确认原文未被替换、浮窗显示译文且支持切风格重译与「复制译文」；在网页只读选区测试 `⌥1`/`⌥2` 仍显示「只读选区译文」（待人工实机验真）
 
 **Dependencies:** Task 1, Task 2
 
@@ -82,14 +82,14 @@
 **Description:** 更新 `Option1ViewModel` 支持 `HotkeySlot.popup` 的录制、三槽位冲突校验与恢复默认，在「快捷翻译」设置页新增第 3 个快捷键录制行并补充浮窗对照场景文案与演示预览状态，同时同步「提示词」页底部说明文案。
 
 **Acceptance criteria:**
-- [ ] 「快捷翻译」页展示「浮窗对照模式」录键胶囊（默认 `⌥3`），支持录键、`Esc` 取消、恢复默认与三槽位互检冲突提示
-- [ ] 修改第 3 个快捷键后立即热更新生效并持久化到 `~/.option1/config.json`
-- [ ] 「快捷翻译」与「提示词」页中关于 Persona 与三种触发方式的说明准确一致
+- [x] 「快捷翻译」页展示「浮窗对照模式」录键胶囊（默认 `⌥3`），支持录键、`Esc` 取消、恢复默认与三槽位互检冲突提示
+- [x] 修改第 3 个快捷键后立即热更新生效并持久化到 `~/.option1/config.json`
+- [x] 「快捷翻译」与「提示词」页中关于 Persona 与三种触发方式的说明准确一致
 
 **Verification:**
-- [ ] Tests pass: `swift test`
-- [ ] Build succeeds: `swift build`
-- [ ] Manual check: 打开主窗口修改 `⌥3` 为新组合键、尝试录成与 `⌥1`/`⌥2` 相同键验证错误拦截、点击恢复默认后重启应用确认配置持久化
+- [x] Tests pass: `swift test`
+- [x] Build succeeds: `swift build`
+- [ ] Manual check: 打开主窗口修改 `⌥3` 为新组合键、尝试录成与 `⌥1`/`⌥2` 相同键验证错误拦截、点击恢复默认后重启应用确认配置持久化（待人工实机验真）
 
 **Dependencies:** Task 1, Task 3
 
@@ -103,9 +103,9 @@
 ---
 
 ## Checkpoint: After Tasks 1–4（macOS 端闭环验收）
-- [ ] `swift test` 全量通过
-- [ ] `swift build` 零报错、无新增并发警告
-- [ ] macOS 端 `⌥1` / `⌥2` / `⌥3` 端到端手动验收全部通过
+- [x] `swift test` 全量通过
+- [x] `swift build` 零报错、无新增并发警告
+- [ ] macOS 端 `⌥1` / `⌥2` / `⌥3` 端到端手动验收全部通过（待人工实机验真）
 
 ---
 

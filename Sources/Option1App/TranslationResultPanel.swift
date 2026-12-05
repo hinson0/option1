@@ -12,6 +12,7 @@ final class TranslationResultCardState: ObservableObject {
     @Published var sourceText: String = ""
     @Published var translatedText: String = ""
     @Published var hotkeyDisplay: String = "⌥1"
+    @Published var cardTitle: String = "只读选区译文"
     @Published var selectedSelection: ActivePersonaSelection = .preset(.colloquial)
     @Published var modelName: String = APIConfig.defaultModel
     @Published var elapsedSeconds: TimeInterval = 0
@@ -46,6 +47,7 @@ final class TranslationResultPanel: ResultCardPresenting {
         state.sourceText = payload.sourceText
         state.translatedText = payload.translatedText
         state.hotkeyDisplay = payload.hotkeyDisplay
+        state.cardTitle = payload.presentation == .resultCard ? "浮窗对照译文" : "只读选区译文"
         state.modelName = payload.modelName
         state.elapsedSeconds = payload.elapsedSeconds
         state.direction = payload.direction
@@ -279,7 +281,7 @@ private struct TranslationResultCardView: View {
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundStyle(Option1Theme.accentText)
 
-                Text("只读选区译文")
+                Text(state.cardTitle)
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Option1Theme.textPrimary)
 

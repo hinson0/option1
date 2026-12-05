@@ -144,7 +144,12 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let personaHeader = NSMenuItem(title: "Persona 模式（\(viewModel.config.hotkeys.persona.displayString)）", action: nil, keyEquivalent: "")
+        let hotkeys = viewModel.config.hotkeys
+        let personaHeader = NSMenuItem(
+            title: "Persona 风格（\(hotkeys.persona.displayString) 原地 / \(hotkeys.popup.displayString) 浮窗）",
+            action: nil,
+            keyEquivalent: ""
+        )
         personaHeader.isEnabled = false
         menu.addItem(personaHeader)
 
@@ -197,12 +202,13 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handleHotkeyTrigger(_ slot: HotkeySlot) {
         let latest = viewModel.config
-        let mode: TranslationMode
-        switch slot {
+        let (mode, presentation): (TranslationMode, TranslationPresentation) = switch slot {
         case .colloquial:
-            mode = latest.persona.resolvedColloquialMode
+            (latest.persona.resolvedColloquialMode, .auto)
         case .persona:
-            mode = latest.persona.resolvedMode
+            (latest.persona.resolvedMode, .auto)
+        case .popup:
+            (latest.persona.resolvedMode, .resultCard)
         }
 
         Task {
@@ -211,7 +217,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             if needsFocusReturn {
                 try? await Task.sleep(for: .milliseconds(60))
             }
-            await coordinator.trigger(mode: mode, config: latest)
+            await coordinator.trigger(mode: mode, config: latest, presentation: presentation)
         }
     }
 

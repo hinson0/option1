@@ -73,6 +73,7 @@ final class Option1ViewModel: ObservableObject {
     enum PreviewDemoScene: Equatable {
         case editable
         case readOnly
+        case popup
     }
 
     enum PreviewDemoPhase: Equatable {
@@ -373,54 +374,27 @@ final class Option1ViewModel: ObservableObject {
     }
 
     func commitShortcut(_ binding: HotkeyBinding, for slot: HotkeySlot) {
-        removeKeyMonitor()
-        let other = (slot == .colloquial) ? config.hotkeys.persona : config.hotkeys.colloquial
-        if let validationError = binding.validate(against: other) {
-            hotkeyError = validationError.message
-            recordingSlot = nil
-            hotkeyManager.resume()
-            return
-        }
-
-        var updated = config.hotkeys
-        switch slot {
-        case .colloquial:
-            updated.colloquial = binding
-        case .persona:
-            updated.persona = binding
-        }
-
-        recordingSlot = nil
-        hotkeyManager.resume()
-
-        do {
-            try hotkeyManager.apply(updated)
-            config.hotkeys = updated
-            hotkeyError = nil
-            persistConfig()
-        } catch let error as Option1Error {
-            hotkeyError = error.hudMessage
-        } catch {
-            hotkeyError = "快捷键注册失败"
-        }
+        endRecording()
+        updateHotkey(binding, for: slot, failureMessage: "快捷键注册失败")
     }
 
     func resetHotkey(for slot: HotkeySlot) {
         endRecording()
-        let defaultBinding: HotkeyBinding = (slot == .colloquial) ? .defaultColloquial : .defaultPersona
-        let other = (slot == .colloquial) ? config.hotkeys.persona : config.hotkeys.colloquial
-        if let validationError = defaultBinding.validate(against: other) {
+        let defaultBinding = HotkeyConfig.default[keyPath: slot.bindingKeyPath]
+        updateHotkey(defaultBinding, for: slot, failureMessage: "恢复默认快捷键失败")
+    }
+
+    private func updateHotkey(_ binding: HotkeyBinding, for slot: HotkeySlot, failureMessage: String) {
+        let otherBindings = HotkeySlot.allCases
+            .filter { $0 != slot }
+            .map { config.hotkeys[keyPath: $0.bindingKeyPath] }
+        if let validationError = binding.validate(against: otherBindings) {
             hotkeyError = validationError.message
             return
         }
 
         var updated = config.hotkeys
-        switch slot {
-        case .colloquial:
-            updated.colloquial = defaultBinding
-        case .persona:
-            updated.persona = defaultBinding
-        }
+        updated[keyPath: slot.bindingKeyPath] = binding
 
         do {
             try hotkeyManager.apply(updated)
@@ -430,7 +404,7 @@ final class Option1ViewModel: ObservableObject {
         } catch let error as Option1Error {
             hotkeyError = error.hudMessage
         } catch {
-            hotkeyError = "恢复默认快捷键失败"
+            hotkeyError = failureMessage
         }
     }
 

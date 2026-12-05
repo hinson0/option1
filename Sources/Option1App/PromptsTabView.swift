@@ -14,7 +14,7 @@ struct PromptsTabView: View {
         VStack(alignment: .leading, spacing: 14) {
             Option1Card(
                 header: "Persona 角色预设",
-                trailingText: "点击切换 \(viewModel.config.hotkeys.persona.displayString) 当前语域并编辑提示词"
+                trailingText: "当前风格同时用于 \(viewModel.config.hotkeys.persona.displayString) 原地翻译和 \(viewModel.config.hotkeys.popup.displayString) 浮窗对照"
             ) {
                 LazyVGrid(columns: columns, spacing: 8) {
                     ForEach(PersonaPreset.allCases) { preset in
@@ -95,7 +95,7 @@ struct PromptsTabView: View {
                 Option1RowDivider()
 
                 HStack {
-                    Text("系统自动约束仅返回纯译文、保留代码标识符与 URL；\(viewModel.config.hotkeys.colloquial.displayString) 固定使用「口语化」提示词")
+                    Text("系统仅返回译文，保留代码标识符与 URL。\(viewModel.config.hotkeys.colloquial.displayString) 固定使用「口语化」提示词，\(personaShortcuts) 使用当前风格。")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Option1Theme.textSecondary)
                     Spacer()
@@ -107,6 +107,10 @@ struct PromptsTabView: View {
                 .padding(.vertical, 10)
             }
         }
+    }
+
+    private var personaShortcuts: String {
+        "\(viewModel.config.hotkeys.persona.displayString) / \(viewModel.config.hotkeys.popup.displayString)"
     }
 
     private func personaCell(
@@ -123,9 +127,10 @@ struct PromptsTabView: View {
                         .foregroundStyle(Option1Theme.textPrimary)
                     Spacer()
                     if isSelected {
-                        Text("\(viewModel.config.hotkeys.persona.displayString) 生效")
+                        Text("\(personaShortcuts) 生效")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Option1Theme.accentText)
+                            .multilineTextAlignment(.trailing)
                     }
                 }
                 Text(hint)

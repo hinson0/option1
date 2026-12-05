@@ -16,44 +16,18 @@ struct QuickTranslateTabView: View {
     private var livePreviewCard: some View {
         HStack(alignment: .center, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("输入框原地直替，只读区浮卡展示")
+                Text("原地翻译与浮窗对照")
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(Option1Theme.textPrimary)
 
-                Text("打完或选中文字直接按 \(viewModel.config.hotkeys.colloquial.displayString) / \(viewModel.config.hotkeys.persona.displayString)：可编辑框原地替换，网页或 PDF 等只读区自动弹出轻量译文浮卡。")
+                Text("\(viewModel.config.hotkeys.colloquial.displayString) / \(viewModel.config.hotkeys.persona.displayString) 在输入框原地替换，只读选区可自动弹出浮卡。\(viewModel.config.hotkeys.popup.displayString) 用当前 Persona 在浮窗对照原文和译文。")
                     .font(.system(size: 12))
                     .foregroundStyle(Option1Theme.textSecondary)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 8) {
-                    Button("试演原地替换") {
-                        viewModel.triggerPreviewDemo(scene: .editable)
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Option1Theme.accentText)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Option1Theme.accentSoft)
-                    )
-
-                    Button("试演只读浮卡") {
-                        viewModel.triggerPreviewDemo(scene: .readOnly)
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Option1Theme.textPrimary)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Option1Theme.controlBackground)
-                    )
-                }
-                .padding(.top, 4)
+                previewDemoButtons
+                    .padding(.top, 4)
             }
 
             Spacer(minLength: 4)
@@ -65,7 +39,7 @@ struct QuickTranslateTabView: View {
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(Option1Theme.textTertiary)
                     Spacer()
-                    Text(viewModel.previewDemoScene == .editable ? "可编辑输入框" : "只读网页 / PDF")
+                    Text(viewModel.previewDemoScene == .readOnly ? "只读网页 / PDF" : "可编辑输入框")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Option1Theme.textTertiary)
                 }
@@ -124,6 +98,49 @@ struct QuickTranslateTabView: View {
         )
     }
 
+    private var previewDemoButtons: some View {
+        let editable = previewDemoButton("试演原地替换", scene: .editable)
+        let readOnly = previewDemoButton("试演只读浮卡", scene: .readOnly)
+        let popup = previewDemoButton("试演浮窗对照", scene: .popup)
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                editable
+                readOnly
+                popup
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    editable
+                    readOnly
+                }
+                popup
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                editable
+                readOnly
+                popup
+            }
+        }
+    }
+
+    private func previewDemoButton(_ title: String, scene: Option1ViewModel.PreviewDemoScene) -> some View {
+        let isSelected = viewModel.previewDemoScene == scene
+        return Button(title) {
+            viewModel.triggerPreviewDemo(scene: scene)
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(isSelected ? Option1Theme.accentText : Option1Theme.textPrimary)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isSelected ? Option1Theme.accentSoft : Option1Theme.controlBackground)
+        )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
     private var previewSampleText: String {
         switch (viewModel.previewDemoScene, viewModel.previewDemoPhase) {
         case (.editable, .ready), (.editable, .translating):
@@ -134,6 +151,10 @@ struct QuickTranslateTabView: View {
             return "This cleanly decouples config from state."
         case (.readOnly, .done):
             return "浮卡译文：这个方案把配置和状态解耦得很干净。"
+        case (.popup, .ready), (.popup, .translating):
+            return "我会尽快回复你。"
+        case (.popup, .done):
+            return "原文：我会尽快回复你。\n译文：I'll get back to you soon."
         }
     }
 
@@ -151,6 +172,12 @@ struct QuickTranslateTabView: View {
             return "只读选区 · 翻译中"
         case (.readOnly, .done):
             return "已弹出译文浮卡 · Esc 关闭"
+        case (.popup, .ready):
+            return "按 \(viewModel.config.hotkeys.popup.displayString) 浮窗对照"
+        case (.popup, .translating):
+            return "浮窗对照 · 翻译中"
+        case (.popup, .done):
+            return "已显示对照译文 · 可复制"
         }
     }
 
@@ -160,17 +187,7 @@ struct QuickTranslateTabView: View {
                 title: "口语模式",
                 subtitle: "固定走「口语化」提示词，适合微信、Slack 与日常沟通"
             ) {
-                ShortcutRecorderCapsule(
-                    binding: viewModel.config.hotkeys.colloquial,
-                    defaultBinding: .defaultColloquial,
-                    isRecording: viewModel.recordingSlot == .colloquial,
-                    isHovered: viewModel.hoveredHotkeySlot == .colloquial,
-                    onHoverChange: { hovering in
-                        viewModel.hoveredHotkeySlot = hovering ? .colloquial : (viewModel.hoveredHotkeySlot == .colloquial ? nil : viewModel.hoveredHotkeySlot)
-                    },
-                    onToggleRecording: { viewModel.toggleRecording(.colloquial) },
-                    onReset: { viewModel.resetHotkey(for: .colloquial) }
-                )
+                shortcutRecorder(for: .colloquial, defaultBinding: .defaultColloquial)
             }
 
             Option1RowDivider()
@@ -179,17 +196,16 @@ struct QuickTranslateTabView: View {
                 title: "Persona 模式",
                 subtitle: "按「提示词」页当前选中的专业语域或自定义风格输出"
             ) {
-                ShortcutRecorderCapsule(
-                    binding: viewModel.config.hotkeys.persona,
-                    defaultBinding: .defaultPersona,
-                    isRecording: viewModel.recordingSlot == .persona,
-                    isHovered: viewModel.hoveredHotkeySlot == .persona,
-                    onHoverChange: { hovering in
-                        viewModel.hoveredHotkeySlot = hovering ? .persona : (viewModel.hoveredHotkeySlot == .persona ? nil : viewModel.hoveredHotkeySlot)
-                    },
-                    onToggleRecording: { viewModel.toggleRecording(.persona) },
-                    onReset: { viewModel.resetHotkey(for: .persona) }
-                )
+                shortcutRecorder(for: .persona, defaultBinding: .defaultPersona)
+            }
+
+            Option1RowDivider()
+
+            Option1SettingRow(
+                title: "浮窗对照模式",
+                subtitle: "默认 \(HotkeyBinding.defaultPopup.displayString)。有选区翻选区，无选区翻整框。使用当前 Persona 风格，译文仅在浮窗查看和复制，原文保留。"
+            ) {
+                shortcutRecorder(for: .popup, defaultBinding: .defaultPopup)
             }
 
             if let error = viewModel.hotkeyError {
@@ -207,11 +223,29 @@ struct QuickTranslateTabView: View {
         }
     }
 
+    private func shortcutRecorder(for slot: HotkeySlot, defaultBinding: HotkeyBinding) -> some View {
+        ShortcutRecorderCapsule(
+            binding: viewModel.config.hotkeys[keyPath: slot.bindingKeyPath],
+            defaultBinding: defaultBinding,
+            isRecording: viewModel.recordingSlot == slot,
+            isHovered: viewModel.hoveredHotkeySlot == slot,
+            onHoverChange: { hovering in
+                if hovering {
+                    viewModel.hoveredHotkeySlot = slot
+                } else if viewModel.hoveredHotkeySlot == slot {
+                    viewModel.hoveredHotkeySlot = nil
+                }
+            },
+            onToggleRecording: { viewModel.toggleRecording(slot) },
+            onReset: { viewModel.resetHotkey(for: slot) }
+        )
+    }
+
     private var strategyCard: some View {
         Option1Card(header: "翻译策略") {
             Option1SettingRow(
                 title: "Persona 模式当前语域",
-                subtitle: "按下 \(viewModel.config.hotkeys.persona.displayString) 时生效，与「提示词」页实时同步"
+                subtitle: "按 \(viewModel.config.hotkeys.persona.displayString) 原地翻译或 \(viewModel.config.hotkeys.popup.displayString) 浮窗对照时生效，与「提示词」页同步"
             ) {
                 Picker("", selection: personaBinding) {
                     ForEach(PersonaPreset.allCases) { preset in
@@ -247,7 +281,7 @@ struct QuickTranslateTabView: View {
 
             Option1SettingRow(
                 title: "只读区域自动弹出译文浮卡",
-                subtitle: "在网页、PDF 等不可编辑区域选中文字按快捷键时，不执行粘贴而是弹出浮卡查看与复制"
+                subtitle: "在网页、PDF 等只读区域选中文字，按 \(viewModel.config.hotkeys.colloquial.displayString) 或 \(viewModel.config.hotkeys.persona.displayString) 自动弹出浮卡查看与复制"
             ) {
                 Toggle("", isOn: Binding(
                     get: { viewModel.config.translation.showCardOnReadOnly },

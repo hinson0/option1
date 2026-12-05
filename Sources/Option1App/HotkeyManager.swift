@@ -5,6 +5,15 @@ import Option1Core
 enum HotkeySlot: UInt32, CaseIterable, Sendable {
     case colloquial = 1
     case persona = 2
+    case popup = 3
+
+    var bindingKeyPath: WritableKeyPath<HotkeyConfig, HotkeyBinding> {
+        switch self {
+        case .colloquial: \.colloquial
+        case .persona: \.persona
+        case .popup: \.popup
+        }
+    }
 }
 
 @MainActor
@@ -36,14 +45,16 @@ final class HotkeyManager {
         }
 
         do {
-            try registerSlot(.colloquial, binding: newConfig.colloquial)
-            try registerSlot(.persona, binding: newConfig.persona)
+            for slot in HotkeySlot.allCases {
+                try registerSlot(slot, binding: newConfig[keyPath: slot.bindingKeyPath])
+            }
             activeConfig = newConfig
         } catch {
             unregisterAll()
-            // Roll back to previous bindings best-effort
-            try? registerSlot(.colloquial, binding: previousConfig.colloquial)
-            try? registerSlot(.persona, binding: previousConfig.persona)
+            // Attempt to restore every slot even if one previous binding is unavailable.
+            for slot in HotkeySlot.allCases {
+                try? registerSlot(slot, binding: previousConfig[keyPath: slot.bindingKeyPath])
+            }
             throw error
         }
     }

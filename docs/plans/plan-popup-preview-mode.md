@@ -63,12 +63,12 @@ Phase 3 (文档与全量回归)
 ### Phase 1: macOS 端闭环
 - [x] Task 1: macOS Core — `HotkeyBinding` 三槽位与 `HotkeyConfig` 老配置兼容解码
 - [x] Task 2: macOS Core — `TranslationPresentation` 与 `TranslationCoordinator` 强制浮窗调度
-- [ ] Task 3: macOS App — `⌥3` 热键注册、触发接线、菜单栏文案与浮窗标题区分
-- [ ] Task 4: macOS App — 设置窗口新增「浮窗对照模式」录键槽位、三槽位冲突校验与文案同步
+- [x] Task 3: macOS App — `⌥3` 热键注册、触发接线、菜单栏文案与浮窗标题区分
+- [x] Task 4: macOS App — 设置窗口新增「浮窗对照模式」录键槽位、三槽位冲突校验与文案同步
 
 ### Checkpoint: macOS 端闭环验收
-- [ ] `swift test` 全部通过，`swift build` 零报错
-- [ ] `⌥1` / `⌥2` / `⌥3` 在输入框（选区/整框）与只读区端到端手动验收通过
+- [x] `swift test` 全部通过，`swift build` 零报错
+- [ ] `⌥1` / `⌥2` / `⌥3` 在输入框（选区/整框）与只读区端到端手动验收通过（待人工实机验真）
 
 ### Phase 2: Windows 端闭环
 - [ ] Task 5: Windows Core — `HotkeyBinding` 三槽位与 `ConfigStore` 老配置兼容解码
