@@ -30,6 +30,8 @@ final class TranslationResultPanel: ResultCardPresenting {
     private var localClickMonitor: Any?
     private var localKeyMonitor: Any?
     private var globalKeyMonitor: Any?
+    private var escapeEventTap: CFMachPort?
+    private var escapeEventTapSource: CFRunLoopSource?
     private var retranslateTask: Task<Void, Never>?
     private var copyFeedbackTask: Task<Void, Never>?
 
@@ -61,6 +63,10 @@ final class TranslationResultPanel: ResultCardPresenting {
     }
 
     func hide() async {
+        hideImmediately()
+    }
+
+    func hideImmediately() {
         retranslateTask?.cancel()
         copyFeedbackTask?.cancel()
         removeMonitors()
@@ -94,7 +100,6 @@ final class TranslationResultPanel: ResultCardPresenting {
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
 
         let rootView = TranslationResultCardView(
@@ -106,7 +111,7 @@ final class TranslationResultPanel: ResultCardPresenting {
                 self?.copyTranslatedText()
             },
             onClose: { [weak self] in
-                Task { await self?.hide() }
+                self?.hideImmediately()
             }
         )
         let hosting = NSHostingController(rootView: rootView)
@@ -207,54 +212,182 @@ final class TranslationResultPanel: ResultCardPresenting {
         removeMonitors()
 
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 { // Esc
-                Task { @MainActor in await self?.hide() }
-                return nil
+            let hasActiveModifiers = !event.modifierFlags
+                .intersection([.command, .option, .control, .shift])
+                .isEmpty
+            guard Thread.isMainThread else { return event }
+            let consumed = MainActor.assumeIsolated {
+                self?.handleKeyDown(keyCode: event.keyCode, hasActiveModifiers: hasActiveModifiers) ?? false
             }
-            return event
+            return consumed ? nil : event
         }
 
-        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 { // Esc
-                Task { @MainActor in
-                    guard let self, self.isVisible else { return }
-                    await self.hide()
+        if !installEscapeEventTap() {
+            globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                let keyCode = event.keyCode
+                let hasActiveModifiers = !event.modifierFlags
+                    .intersection([.command, .option, .control, .shift])
+                    .isEmpty
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated {
+                        self?.handleKeyDown(keyCode: keyCode, hasActiveModifiers: hasActiveModifiers)
+                    }
+                } else {
+                    Task { @MainActor [weak self] in
+                        self?.handleKeyDown(keyCode: keyCode, hasActiveModifiers: hasActiveModifiers)
+                    }
                 }
             }
         }
 
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            guard let self, let panel = self.panel, panel.isVisible else { return event }
-            if let windowLevel = event.window?.level.rawValue,
-               windowLevel >= NSWindow.Level.popUpMenu.rawValue {
-                return event
-            }
-            if !panel.frame.contains(NSEvent.mouseLocation) {
-                Task { @MainActor in await self.hide() }
+            let mouse = NSEvent.mouseLocation
+            let clickedPopUpMenuWindow = (event.window?.level.rawValue ?? Int.min) >= NSWindow.Level.popUpMenu.rawValue
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.handleClick(at: mouse, clickedPopUpMenuWindow: clickedPopUpMenuWindow)
+                }
+            } else {
+                Task { @MainActor [weak self] in
+                    self?.handleClick(at: mouse, clickedPopUpMenuWindow: clickedPopUpMenuWindow)
+                }
             }
             return event
         }
 
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, let panel = self.panel, panel.isVisible else { return }
-                let mouse = NSEvent.mouseLocation
-                if !panel.frame.contains(mouse), !self.isPointInsidePopUpMenuWindow(mouse) {
-                    await self.hide()
+            let mouse = NSEvent.mouseLocation
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.handleClick(at: mouse, clickedPopUpMenuWindow: false)
+                }
+            } else {
+                Task { @MainActor [weak self] in
+                    self?.handleClick(at: mouse, clickedPopUpMenuWindow: false)
                 }
             }
         }
     }
 
-    private func isPointInsidePopUpMenuWindow(_ point: NSPoint) -> Bool {
-        NSApp.windows.contains { window in
-            window.isVisible
-                && window.level.rawValue >= NSWindow.Level.popUpMenu.rawValue
-                && window.frame.contains(point)
+    private func installEscapeEventTap() -> Bool {
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        let userInfo = Unmanaged.passUnretained(self).toOpaque()
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: Self.escapeEventTapCallback,
+            userInfo: userInfo
+        ) else {
+            return false
+        }
+        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
+            CFMachPortInvalidate(tap)
+            return false
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        escapeEventTap = tap
+        escapeEventTapSource = source
+        return true
+    }
+
+    private func reenableEscapeTapIfVisible() {
+        guard isVisible, let tap = escapeEventTap else { return }
+        CGEvent.tapEnable(tap: tap, enable: true)
+    }
+
+    @discardableResult
+    private func handleKeyDown(keyCode: UInt16, hasActiveModifiers: Bool) -> Bool {
+        guard isVisible else { return false }
+        guard ResultPanelDismissPolicy.shouldDismissOnKeyDown(
+            keyCode: keyCode,
+            hasActiveModifiers: hasActiveModifiers,
+            hasVisiblePopUpMenu: !visiblePopUpMenuFrames().isEmpty
+        ) else {
+            return false
+        }
+        hideImmediately()
+        return true
+    }
+
+    private func handleClick(at mouse: NSPoint, clickedPopUpMenuWindow: Bool) {
+        guard let panel, panel.isVisible else { return }
+        let shouldDismiss = ResultPanelDismissPolicy.shouldDismissOnClick(
+            at: ScreenPoint(x: Double(mouse.x), y: Double(mouse.y)),
+            panelFrame: Self.screenRect(from: panel.frame),
+            clickedPopUpMenuWindow: clickedPopUpMenuWindow,
+            visiblePopUpMenuFrames: visiblePopUpMenuFrames()
+        )
+        if shouldDismiss {
+            hideImmediately()
         }
     }
 
+    private func visiblePopUpMenuFrames() -> [ScreenRect] {
+        NSApp.windows.compactMap { window in
+            guard window.isVisible,
+                  window.level.rawValue >= NSWindow.Level.popUpMenu.rawValue else {
+                return nil
+            }
+            return Self.screenRect(from: window.frame)
+        }
+    }
+
+    private static func screenRect(from rect: NSRect) -> ScreenRect {
+        ScreenRect(
+            x: Double(rect.origin.x),
+            y: Double(rect.origin.y),
+            width: Double(rect.size.width),
+            height: Double(rect.size.height)
+        )
+    }
+
+    private static let escapeEventTapCallback: CGEventTapCallBack = { _, type, event, userInfo in
+        guard let userInfo else { return Unmanaged.passUnretained(event) }
+        let controller = Unmanaged<TranslationResultPanel>.fromOpaque(userInfo).takeUnretainedValue()
+
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    controller.reenableEscapeTapIfVisible()
+                }
+            }
+            return Unmanaged.passUnretained(event)
+        }
+
+        guard type == .keyDown else {
+            return Unmanaged.passUnretained(event)
+        }
+
+        let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+        let relevantModifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        let hasActiveModifiers = !event.flags.intersection(relevantModifiers).isEmpty
+        guard keyCode == ResultPanelDismissPolicy.escapeKeyCode, !hasActiveModifiers else {
+            return Unmanaged.passUnretained(event)
+        }
+
+        guard Thread.isMainThread else {
+            return Unmanaged.passUnretained(event)
+        }
+
+        let consumed = MainActor.assumeIsolated {
+            controller.handleKeyDown(keyCode: keyCode, hasActiveModifiers: hasActiveModifiers)
+        }
+        return consumed ? nil : Unmanaged.passUnretained(event)
+    }
+
     private func removeMonitors() {
+        if let tap = escapeEventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+            escapeEventTap = nil
+        }
+        if let source = escapeEventTapSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            escapeEventTapSource = nil
+        }
         if let localKeyMonitor {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil

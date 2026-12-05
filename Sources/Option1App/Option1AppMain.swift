@@ -109,6 +109,7 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        resultPanel.hideImmediately()
         viewModel.stopMonitoring()
         hotkeyManager.unregisterAll()
     }
@@ -221,10 +222,11 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
             (latest.persona.resolvedMode, .resultCard)
         }
 
+        if resultPanel.isVisible {
+            resultPanel.hideImmediately()
+        }
+
         Task { @MainActor in
-            if resultPanel.isVisible {
-                await resultPanel.hide()
-            }
             await coordinator.trigger(mode: mode, config: latest, presentation: presentation)
         }
     }
