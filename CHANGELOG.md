@@ -2,6 +2,21 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.4.0] - 2026-12-06
+
+### Changed
+- **Consolidated shortcuts into 2 interaction-based slots with independent translation styles across macOS and Windows**:
+  - **Translate in place (`⌥1` / `Ctrl+1`, default style: Conversational)**: No longer locked to Conversational — you can bind any of the 6 style presets (`口语化` / `书面` / `计算机` / `医疗` / `学术` / `自定义`) independently while preserving editable in-place replacement and optional read-only floating cards (`showCardOnReadOnly`).
+  - **Popup preview (`⌥2` / `Ctrl+2`, default style: Formal)**: Fully inherits the former `⌥3` / `Ctrl+3` floating comparison mode (preserving the original text, supporting in-card style switching, copy, and `Esc`/outside-click dismissal) with its own independent style selector; removed the legacy 3rd shortcut slot (`⌥3` / `Ctrl+3`).
+  - **Lossless upgrade from legacy 2-slot and 3-slot configurations**: Automatically migrates the first binding to Translate in place (style set to Conversational), moves the second binding to Popup preview (inheriting your previously selected style, or Formal if unset), discards the old 3rd slot, and preserves all API settings and customized prompts.
+- **Plain-language Chinese UI ("翻译风格" instead of "Persona / 语域")**:
+  - Replaced `Persona` and `语域` labels across macOS and Windows settings windows, menu-bar / tray menus, floating cards, and documentation with straightforward Chinese terminology (`翻译风格` / `风格预设`).
+  - Separated prompt editing from slot assignment: clicking a style tile in the **Prompts** tab only switches which prompt you are editing, while live shortcut badges indicate which slot(s) currently use each style.
+
+### Added
+- **Global silent typo & filler-word cleanup in translation prompts**:
+  - Added a shared system prompt rule across both macOS and Windows (`Auto` and `ToEnglish` directions) that infers and corrects obvious typos, homophone mistakes, and speech-to-text errors from context and omits meaningless verbal fillers (e.g. "嗯", "呃", "那个", "就是说", "uh", "um") while preserving genuine tone and emotional nuance.
+
 ## [2.3.2] - 2026-12-05
 
 ### Fixed
