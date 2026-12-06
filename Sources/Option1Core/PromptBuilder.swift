@@ -18,7 +18,9 @@ public enum PromptBuilder {
     public static func buildMessages(
         for text: String,
         mode: TranslationMode,
-        direction: TranslationDirection = .toEnglish
+        direction: TranslationDirection = .toTarget,
+        nativeLanguage: TranslationLanguage = .simplifiedChinese,
+        targetLanguage: ResolvedTargetLanguage = .english
     ) -> [PromptMessage] {
         let defaultColloquial = PersonaPreset.colloquial.instruction
         let styleInstruction: String
@@ -31,30 +33,49 @@ public enum PromptBuilder {
             styleInstruction = trimmed.isEmpty ? defaultColloquial : trimmed
         }
 
+        let targetPrompt = targetLanguage.promptName
+        let nativePrompt = nativeLanguage.promptName
+
         let systemPrompt: String
         switch direction {
-        case .toEnglish:
+        case .toTarget:
             systemPrompt = """
-            You are a direct, high-accuracy English translator.
+            You are a direct, high-accuracy translator specializing in \(targetPrompt).
+            Target language: \(targetPrompt)
             Target style:
             \(styleInstruction)
 
             Rules:
-            1. Output ONLY the final English translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
+            1. Translate the input into natural, idiomatic \(targetPrompt) matching the target style. Output ONLY the final translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
             2. Preserve inline code, technical identifiers, variable names, file paths, URLs, numbers, and paragraph/line breaks accurately.
-            3. If the input is already in English, lightly polish it to match the target style without adding commentary.
+            3. If the input is already in \(targetPrompt), lightly polish it to match the target style without adding commentary.
             \(cleanupRule)
             """
         case .auto:
+            let detectionRule: String
+            if targetLanguage.isCantonese && nativeLanguage.isChineseStandard {
+                detectionRule = """
+                1. Detect the dominant language / variety of the input:
+                   - If the input is written in standard Mandarin / Written Chinese (or mixed Mandarin and Cantonese), translate it into natural, idiomatic \(targetPrompt) matching the target style.
+                   - Otherwise (if the input is primarily vernacular Cantonese or any non-Chinese language), translate it into natural, idiomatic \(nativePrompt) matching the register and tone of the target style.
+                """
+            } else {
+                detectionRule = """
+                1. Detect the dominant language of the input:
+                   - If the input is primarily \(nativePrompt) (or mixed \(nativePrompt) and \(targetPrompt)), translate it into natural, idiomatic \(targetPrompt) matching the target style.
+                   - Otherwise (if the input is primarily \(targetPrompt) or any other language), translate it into natural, idiomatic \(nativePrompt) matching the register and tone of the target style.
+                """
+            }
+
             systemPrompt = """
-            You are a direct, high-accuracy bilingual translator between Chinese and English.
+            You are a direct, high-accuracy bilingual translator between \(nativePrompt) and \(targetPrompt).
+            Native language: \(nativePrompt)
+            Target language: \(targetPrompt)
             Target style:
             \(styleInstruction)
 
             Rules:
-            1. Detect the dominant language of the input:
-               - If the input is primarily Chinese (or mixed Chinese-English), translate it into natural English matching the target style.
-               - If the input is primarily English, translate it into natural, idiomatic Simplified Chinese matching the register and tone of the target style.
+            \(detectionRule)
             2. Output ONLY the final translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
             3. Preserve inline code, technical identifiers, variable names, file paths, URLs, numbers, and paragraph/line breaks accurately.
             \(cleanupRule)

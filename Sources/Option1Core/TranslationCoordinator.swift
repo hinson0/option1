@@ -21,6 +21,10 @@ public struct TranslationCardPayload: Equatable, Sendable {
     public let modelName: String
     public let elapsedSeconds: TimeInterval
     public let direction: TranslationDirection
+    public let nativeLanguage: TranslationLanguage
+    public let targetLanguageChoice: TargetLanguageChoice
+    public let customTargetLanguage: String
+    public let resolvedTargetLanguage: ResolvedTargetLanguage
     public let presentation: TranslationPresentation
 
     public init(
@@ -32,6 +36,10 @@ public struct TranslationCardPayload: Equatable, Sendable {
         modelName: String,
         elapsedSeconds: TimeInterval,
         direction: TranslationDirection,
+        nativeLanguage: TranslationLanguage = .simplifiedChinese,
+        targetLanguageChoice: TargetLanguageChoice = .preset(.english),
+        customTargetLanguage: String = "",
+        resolvedTargetLanguage: ResolvedTargetLanguage = .english,
         presentation: TranslationPresentation = .auto
     ) {
         self.sourceText = sourceText
@@ -42,6 +50,10 @@ public struct TranslationCardPayload: Equatable, Sendable {
         self.modelName = modelName
         self.elapsedSeconds = elapsedSeconds
         self.direction = direction
+        self.nativeLanguage = nativeLanguage
+        self.targetLanguageChoice = targetLanguageChoice
+        self.customTargetLanguage = customTargetLanguage
+        self.resolvedTargetLanguage = resolvedTargetLanguage
         self.presentation = presentation
     }
 }
@@ -190,7 +202,8 @@ public actor TranslationCoordinator {
         }
 
         // 4. Show non-activating progress feedback and call translation API
-        await hud.showTranslating(label: mode.hudLabel)
+        let resolvedTarget = config.translation.resolvedTargetLanguage
+        await hud.showTranslating(label: "\(resolvedTarget.displayName) · \(mode.hudLabel)")
 
         let startTime = Date()
         let translated: String
@@ -199,6 +212,8 @@ public actor TranslationCoordinator {
                 captured.text,
                 mode: mode,
                 direction: config.translation.direction,
+                nativeLanguage: config.translation.nativeLanguage,
+                targetLanguage: resolvedTarget,
                 config: config.api
             )
         } catch is CancellationError {
@@ -241,6 +256,10 @@ public actor TranslationCoordinator {
                 modelName: trimmedModel.isEmpty ? APIConfig.defaultModel : trimmedModel,
                 elapsedSeconds: elapsed,
                 direction: config.translation.direction,
+                nativeLanguage: config.translation.nativeLanguage,
+                targetLanguageChoice: config.translation.targetLanguage,
+                customTargetLanguage: config.translation.customTargetLanguage,
+                resolvedTargetLanguage: resolvedTarget,
                 presentation: presentation
             )
             guard isActive(runID) else { return }

@@ -149,7 +149,7 @@ struct ModelTabView: View {
 
                 Option1SettingRow(
                     title: "本地私有配置",
-                    subtitle: "仅存于本机 ~/.option1/config.json（自动兼容迁移旧 ~/.smart1 配置），绝不上传云端"
+                    subtitle: "仅存于本机 ~/.option1/config.json，绝不上传云端"
                 ) {
                     Text("0600")
                         .font(.system(size: 12, design: .monospaced))

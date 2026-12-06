@@ -80,6 +80,22 @@ struct GeneralTabView: View {
                     .frame(width: 148)
                     .accessibilityLabel("点击菜单栏图标行为")
                 }
+
+                Option1RowDivider()
+
+                Option1SettingRow(
+                    title: "菜单栏显示当前语种短标",
+                    subtitle: "目标语言非英语时，在菜单栏图标旁显示单色短标（如 粤、日、韩），防止忘记切回"
+                ) {
+                    Toggle("", isOn: Binding(
+                        get: { viewModel.config.ui.showMenuBarLanguageBadge },
+                        set: { viewModel.updateShowMenuBarLanguageBadge($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .accessibilityLabel("菜单栏显示当前语种短标")
+                }
             }
 
             Option1Card(header: "外观与浮窗") {

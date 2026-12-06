@@ -78,14 +78,82 @@ struct PromptBuilderTests {
         #expect(messages[0].content.localizedCaseInsensitiveContains("ONLY"))
     }
 
-    @Test("To-English direction keeps strict English-only output rules")
-    func toEnglishDirectionPrompt() {
+    @Test("To-target direction keeps strict target-language-only output rules")
+    func toTargetDirectionPrompt() {
         let messages = PromptBuilder.buildMessages(
             for: "Hello there",
             mode: .colloquial(),
-            direction: .toEnglish
+            direction: .toTarget,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: .english
         )
-        #expect(messages[0].content.localizedCaseInsensitiveContains("ONLY the final English translation"))
+        #expect(messages[0].content.localizedCaseInsensitiveContains("natural, idiomatic English"))
+        #expect(messages[0].content.localizedCaseInsensitiveContains("ONLY the final translation"))
         #expect(!messages[0].content.localizedCaseInsensitiveContains("Simplified Chinese"))
+    }
+
+    @Test("Cantonese with Chinese native includes vernacular Cantonese detection and character rules")
+    func cantoneseAutoPrompt() {
+        let cantonese = ResolvedTargetLanguage.resolve(
+            choice: .preset(.cantonese),
+            customName: "",
+            nativeLanguage: .simplifiedChinese
+        )
+        let messages = PromptBuilder.buildMessages(
+            for: "你吃饭了吗",
+            mode: .colloquial(),
+            direction: .auto,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: cantonese
+        )
+        #expect(messages[0].content.contains("Cantonese"))
+        #expect(messages[0].content.contains("唔、咗、喺、畀"))
+        #expect(messages[0].content.contains("Mandarin / Written Chinese"))
+        #expect(messages[0].content.contains("Simplified Chinese"))
+    }
+
+    @Test("Non-Chinese native and custom target language build accurate prompts")
+    func nonChineseNativeAndCustomTargetPrompt() {
+        let japanese = ResolvedTargetLanguage.resolve(
+            choice: .preset(.japanese),
+            customName: "",
+            nativeLanguage: .english
+        )
+        let enJa = PromptBuilder.buildMessages(
+            for: "Good morning",
+            mode: .persona(label: "书面", instruction: PersonaPreset.formal.instruction),
+            direction: .auto,
+            nativeLanguage: .english,
+            targetLanguage: japanese
+        )
+        #expect(enJa[0].content.contains("Native language: English"))
+        #expect(enJa[0].content.contains("Target language: Japanese"))
+        #expect(enJa[0].content.contains("or any other language"))
+
+        let custom = ResolvedTargetLanguage.resolve(
+            choice: .custom,
+            customName: "四川话",
+            nativeLanguage: .simplifiedChinese
+        )
+        let customMsg = PromptBuilder.buildMessages(
+            for: "今天很开心",
+            mode: .colloquial(),
+            direction: .toTarget,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: custom
+        )
+        #expect(customMsg[0].content.contains("Target language: 四川话"))
+    }
+
+    @Test("Prompt receives only the cleaned twenty-character target name")
+    func sanitizedCustomTargetPrompt() {
+        let expected = "Old " + String(repeating: "文", count: 16)
+        let target = ResolvedTargetLanguage.resolve(
+            choice: .custom, customName: "Old\r\n\t\u{7}" + String(repeating: "文", count: 16) + "EXCESS",
+            nativeLanguage: .english
+        )
+        let prompt = PromptBuilder.buildMessages(for: "Hello", mode: .colloquial(), targetLanguage: target)[0].content
+        #expect(prompt.components(separatedBy: .newlines).contains("Target language: " + expected))
+        #expect(!prompt.contains("EXCESS"))
     }
 }

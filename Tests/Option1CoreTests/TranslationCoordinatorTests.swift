@@ -100,7 +100,7 @@ private actor FakeResultCard: ResultCardPresenting {
 }
 
 private actor FakeTranslator: Translator {
-    var calls: [(text: String, mode: TranslationMode, direction: TranslationDirection)] = []
+    var calls: [(text: String, mode: TranslationMode, direction: TranslationDirection, nativeLanguage: TranslationLanguage, targetLanguage: ResolvedTargetLanguage)] = []
     var handler: @Sendable (String, TranslationMode) async throws -> String
 
     init(handler: @escaping @Sendable (String, TranslationMode) async throws -> String) {
@@ -111,9 +111,11 @@ private actor FakeTranslator: Translator {
         _ text: String,
         mode: TranslationMode,
         direction: TranslationDirection,
+        nativeLanguage: TranslationLanguage,
+        targetLanguage: ResolvedTargetLanguage,
         config: APIConfig
     ) async throws -> String {
-        calls.append((text, mode, direction))
+        calls.append((text, mode, direction, nativeLanguage, targetLanguage))
         return try await handler(text, mode)
     }
 }
@@ -151,7 +153,7 @@ struct TranslationCoordinatorTests {
         #expect(await interactor.pasteCount == 1)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.translating("口语"), .hidden])
+        #expect(await hud.events == [.translating("英语 · 口语"), .hidden])
     }
 
     @Test("Falls back to whole-box capture and translates with persona mode")
@@ -177,7 +179,7 @@ struct TranslationCoordinatorTests {
         #expect(await clipboard.writtenStrings == ["Result for 计算机"])
         #expect(await interactor.pasteCount == 1)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
-        #expect(await hud.events == [.translating("计算机"), .hidden])
+        #expect(await hud.events == [.translating("英语 · 计算机"), .hidden])
     }
 
     @Test("Aborts without calling API when input is empty or whitespace and restores clipboard")
@@ -227,7 +229,7 @@ struct TranslationCoordinatorTests {
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.translating("口语"), .error(Option1Error.focusChanged.hudMessage)])
+        #expect(await hud.events == [.translating("英语 · 口语"), .error(Option1Error.focusChanged.hudMessage)])
     }
 
     @Test("Leaves user input intact, restores clipboard, and shows HUD error on API failure")
@@ -251,7 +253,7 @@ struct TranslationCoordinatorTests {
         #expect(await interactor.pasteCount == 0)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.translating("口语"), .error("翻译接口错误 (429)")])
+        #expect(await hud.events == [.translating("英语 · 口语"), .error("翻译接口错误 (429)")])
     }
 
     @Test("Rapid re-trigger cancels first in-flight translation and only pastes latest result")
@@ -318,7 +320,7 @@ struct TranslationCoordinatorTests {
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.translating("书面"), .hidden])
+        #expect(await hud.events == [.translating("英语 · 书面"), .hidden])
 
         let payloads = await card.shownPayloads
         #expect(payloads.count == 1)
@@ -354,7 +356,7 @@ struct TranslationCoordinatorTests {
         #expect(await clipboard.restoreCount == 1)
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await interactor.pasteCount == 0)
-        #expect(await hud.events == [.translating("书面"), .hidden])
+        #expect(await hud.events == [.translating("英语 · 书面"), .hidden])
 
         let payloads = await card.shownPayloads
         #expect(payloads.count == 1)
@@ -427,7 +429,7 @@ struct TranslationCoordinatorTests {
         #expect(payloads.first?.presentation == .resultCard)
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await interactor.pasteCount == 0)
-        #expect(await hud.events == [.translating("口语"), .hidden])
+        #expect(await hud.events == [.translating("英语 · 口语"), .hidden])
     }
 
     @Test("Preview preserves the clipboard and does not paste when no card presenter is available")
@@ -447,7 +449,7 @@ struct TranslationCoordinatorTests {
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await interactor.pasteCount == 0)
-        #expect(await hud.events == [.translating("口语"), .hidden])
+        #expect(await hud.events == [.translating("英语 · 口语"), .hidden])
     }
 
     @Test("Read-only rapid re-trigger cancels stale request and presents only latest floating card")
@@ -545,6 +547,37 @@ struct TranslationCoordinatorTests {
         #expect(await interactor.pasteCount == 1)
         #expect(await clipboard.writtenStrings == ["Pasted anyway"])
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
+    }
+
+    @Test("Passes selected Cantonese target language to HUD, translator, and floating card payload")
+    func cantoneseTargetFlowsEndToEnd() async {
+        let clipboard = FakeClipboard()
+        let interactor = FakeTextInteractor()
+        let hud = FakeHUD()
+        let card = FakeResultCard()
+        let translator = FakeTranslator { _, _ in "呢个需求改完我即刻发畀你。" }
+        await interactor.setCaptured(CapturedText(text: "这个需求改完我马上发你", fromSelection: true, isEditableTarget: true))
+
+        let coordinator = TranslationCoordinator(
+            textInteractor: interactor,
+            clipboard: clipboard,
+            translator: translator,
+            hud: hud,
+            resultCard: card
+        )
+
+        var cfg = testConfig()
+        cfg.translation.targetLanguage = .preset(.cantonese)
+        await coordinator.triggerAndWait(mode: cfg.persona.resolvedPopupMode, config: cfg, environment: [:], presentation: .resultCard)
+
+        #expect(await hud.events == [.translating("粤语 · 书面"), .hidden])
+        let call = await translator.calls.first
+        #expect(call?.nativeLanguage == .simplifiedChinese)
+        #expect(call?.targetLanguage.preset == .cantonese)
+
+        let payload = await card.shownPayloads.first
+        #expect(payload?.targetLanguageChoice == .preset(.cantonese))
+        #expect(payload?.resolvedTargetLanguage.displayName == "粤语")
     }
 }
 

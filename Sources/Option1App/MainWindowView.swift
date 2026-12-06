@@ -69,7 +69,7 @@ struct MainWindowView: View {
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(Option1Theme.textPrimary)
                             .lineLimit(1)
-                        Text(viewModel.effectiveModelName)
+                        Text("\(viewModel.targetLanguageLabel) · \(viewModel.effectiveModelName)")
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(Option1Theme.textSecondary)
                             .lineLimit(1)
@@ -160,6 +160,8 @@ struct MainWindowView: View {
                     switch viewModel.selectedTab {
                     case .quickTranslate:
                         QuickTranslateTabView(viewModel: viewModel)
+                    case .languages:
+                        LanguagesTabView(viewModel: viewModel)
                     case .prompts:
                         PromptsTabView(viewModel: viewModel)
                     case .model:

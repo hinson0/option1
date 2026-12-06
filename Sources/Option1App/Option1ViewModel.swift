@@ -4,6 +4,7 @@ import Option1Core
 
 enum MainSidebarTab: String, CaseIterable, Identifiable {
     case quickTranslate
+    case languages
     case prompts
     case model
     case general
@@ -13,6 +14,7 @@ enum MainSidebarTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .quickTranslate: "快捷翻译"
+        case .languages: "翻译语言"
         case .prompts: "提示词"
         case .model: "大模型"
         case .general: "通用与外观"
@@ -22,8 +24,9 @@ enum MainSidebarTab: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .quickTranslate: "keyboard"
+        case .languages: "globe"
         case .prompts: "sparkles"
-        case .model: "cpu"
+        case .model: "brain"
         case .general: "gearshape"
         }
     }
@@ -189,6 +192,21 @@ final class Option1ViewModel: ObservableObject {
     var popupStyleLabel: String { config.persona.popupSelection.styleLabel }
     var editingStyleLabel: String { editingSelection.styleLabel }
 
+    var resolvedTargetLanguage: ResolvedTargetLanguage {
+        config.translation.resolvedTargetLanguage
+    }
+
+    var targetLanguageLabel: String {
+        resolvedTargetLanguage.displayName
+    }
+
+    var menuBarLanguageShortLabel: String? {
+        guard config.ui.showMenuBarLanguageBadge, !resolvedTargetLanguage.isEnglish else {
+            return nil
+        }
+        return resolvedTargetLanguage.shortLabel
+    }
+
     var editingPromptText: String { config.persona.editorText(for: editingSelection) }
     var canResetEditingPrompt: Bool { config.persona.canResetPrompt(for: editingSelection) }
 
@@ -311,6 +329,21 @@ final class Option1ViewModel: ObservableObject {
         persistConfig()
     }
 
+    func selectTargetLanguage(_ choice: TargetLanguageChoice) {
+        config.translation.targetLanguage = choice
+        persistConfig()
+    }
+
+    func updateCustomTargetLanguage(_ value: String) {
+        config.translation.customTargetLanguage = ResolvedTargetLanguage.sanitizeCustomName(value, preservingTrailingSpace: true)
+        persistConfig()
+    }
+
+    func updateNativeLanguage(_ language: TranslationLanguage) {
+        config.translation.updateNativeLanguage(language)
+        persistConfig()
+    }
+
     func updateDirection(_ direction: TranslationDirection) {
         config.translation.direction = direction
         persistConfig()
@@ -318,6 +351,11 @@ final class Option1ViewModel: ObservableObject {
 
     func updateShowCardOnReadOnly(_ enabled: Bool) {
         config.translation.showCardOnReadOnly = enabled
+        persistConfig()
+    }
+
+    func updateShowMenuBarLanguageBadge(_ enabled: Bool) {
+        config.ui.showMenuBarLanguageBadge = enabled
         persistConfig()
     }
 
@@ -457,14 +495,19 @@ final class Option1ViewModel: ObservableObject {
         connectionStatus = .testing
         let snapshotAPI = config.api
         let direction = config.translation.direction
+        let nativeLanguage = config.translation.nativeLanguage
+        let targetLanguage = config.translation.resolvedTargetLanguage
+        let sampleInput = nativeLanguage == .english ? "Hello, connection test" : "你好，连接测试"
         let client = translationClient
         connectionTestTask = Task { [weak self] in
             let start = Date()
             do {
                 let output = try await client.translate(
-                    "你好，连接测试",
+                    sampleInput,
                     mode: .colloquial(),
                     direction: direction,
+                    nativeLanguage: nativeLanguage,
+                    targetLanguage: targetLanguage,
                     config: snapshotAPI
                 )
                 guard !Task.isCancelled else { return }

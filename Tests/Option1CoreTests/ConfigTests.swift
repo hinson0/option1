@@ -13,11 +13,15 @@ struct ConfigTests {
         #expect(config.hotkeys == .default)
         #expect(config.persona.inPlaceSelection == .preset(.colloquial))
         #expect(config.persona.popupSelection == .preset(.formal))
+        #expect(config.translation.nativeLanguage == .simplifiedChinese)
+        #expect(config.translation.targetLanguage == .preset(.english))
+        #expect(config.translation.customTargetLanguage == "")
         #expect(config.translation.direction == .auto)
         #expect(config.translation.showCardOnReadOnly == true)
         #expect(config.ui.appearance == .dark)
         #expect(config.ui.menuBarClickAction == .openMainWindow)
         #expect(config.ui.hudPosition == .bottomCenter)
+        #expect(config.ui.showMenuBarLanguageBadge == true)
         #expect(config.update.autoCheckEnabled == true)
         #expect(config.update.lastCheckDate == nil)
         #expect(config.update.lastAttemptDate == nil)
@@ -297,5 +301,60 @@ struct ConfigTests {
         let explicitQuickMenuData = Data("{\"menuBarClickAction\":\"showQuickMenu\"}".utf8)
         let decodedExplicit = try JSONDecoder().decode(UIConfig.self, from: explicitQuickMenuData)
         #expect(decodedExplicit.menuBarClickAction == .showQuickMenu)
+        #expect(decodedExplicit.showMenuBarLanguageBadge == true)
+    }
+
+    @Test("Multilingual translation config persists, migrates legacy toEnglish, swaps conflicting native language, and falls back empty custom target")
+    func multilingualConfigRoundTripAndCompatibility() throws {
+        let legacyJSON = #"{"direction":"toEnglish","showCardOnReadOnly":false}"#
+        let decodedLegacy = try JSONDecoder().decode(TranslationBehaviorConfig.self, from: Data(legacyJSON.utf8))
+        #expect(decodedLegacy.direction == .toTarget)
+        #expect(decodedLegacy.showCardOnReadOnly == false)
+        #expect(decodedLegacy.nativeLanguage == .simplifiedChinese)
+        #expect(decodedLegacy.targetLanguage == .preset(.english))
+
+        var cfg = TranslationBehaviorConfig(
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: .preset(.cantonese),
+            customTargetLanguage: "四川话",
+            direction: .auto,
+            showCardOnReadOnly: true
+        )
+        let encoded = try JSONEncoder().encode(cfg)
+        let decoded = try JSONDecoder().decode(TranslationBehaviorConfig.self, from: encoded)
+        #expect(decoded == cfg)
+        #expect(decoded.resolvedTargetLanguage.displayName == "粤语")
+        #expect(decoded.resolvedTargetLanguage.shortLabel == "粤")
+
+        cfg.updateNativeLanguage(.cantonese)
+        #expect(cfg.nativeLanguage == .cantonese)
+        #expect(cfg.targetLanguage == .preset(.simplifiedChinese))
+
+        var emptyCustom = TranslationBehaviorConfig(
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: .custom,
+            customTargetLanguage: "   "
+        )
+        #expect(emptyCustom.resolvedTargetLanguage.isCustomFallback == true)
+        #expect(emptyCustom.resolvedTargetLanguage.preset == .english)
+
+        emptyCustom.customTargetLanguage = "泰语"
+        #expect(emptyCustom.resolvedTargetLanguage.isCustomFallback == false)
+        #expect(emptyCustom.resolvedTargetLanguage.displayName == "泰语")
+        #expect(emptyCustom.resolvedTargetLanguage.shortLabel == "泰语")
+        #expect(ResolvedTargetLanguage.makeCustomShortLabel(from: "Thai") == "TH")
+    }
+
+    @Test("Missing and conflicting targets normalize when decoding", arguments: [
+        (#"{"nativeLanguage":"english"}"#, TranslationLanguage.english, TranslationLanguage.simplifiedChinese),
+        (#"{"nativeLanguage":"english","targetLanguage":"english"}"#, .english, .simplifiedChinese),
+        (#"{"nativeLanguage":"german","targetLanguage":"german"}"#, .german, .english)
+    ])
+    func decodedTargetAvoidsNativeLanguage(json: String, native: TranslationLanguage, target: TranslationLanguage) throws {
+        let config = try JSONDecoder().decode(TranslationBehaviorConfig.self, from: Data(json.utf8))
+        #expect(config.targetLanguage == .preset(target))
+        #expect(config.nativeLanguage == native)
+        #expect(config.quickTargetLanguages == TranslationLanguage.allCases.filter { $0 != native && $0.isQuickDefault })
+        #expect(config.moreTargetLanguages == TranslationLanguage.allCases.filter { $0 != native && !$0.isQuickDefault })
     }
 }

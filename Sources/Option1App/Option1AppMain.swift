@@ -7,6 +7,7 @@ import Option1Core
 final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var lastStatusIconBusyState: Bool?
+    private var lastStatusIconLanguageBadge: String?
 
     private let configStore = ConfigStore()
     private let hotkeyManager = HotkeyManager()
@@ -50,9 +51,10 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
         viewModel.onConfigApplied = { [weak self] updated in
             self?.statusHUD.position = updated.ui.hudPosition
             Option1Theme.applyApplicationAppearance(updated.ui.appearance)
+            self?.updateStatusIcon(isTranslating: self?.lastStatusIconBusyState ?? false)
         }
 
-        resultPanel.onRetranslate = { [weak self] text, selection, direction in
+        resultPanel.onRetranslate = { [weak self] text, selection, direction, nativeLanguage, targetLanguage in
             guard let self else { throw Option1Error.networkFailure("应用已退出") }
             let config = self.viewModel.config
             let mode = self.viewModel.mode(for: selection)
@@ -61,6 +63,8 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
                 text,
                 mode: mode,
                 direction: direction,
+                nativeLanguage: nativeLanguage,
+                targetLanguage: targetLanguage,
                 config: config.api
             )
             let elapsed = Date().timeIntervalSince(start)
@@ -145,6 +149,59 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        let translation = viewModel.config.translation
+        let resolvedTarget = translation.resolvedTargetLanguage
+        let langHeader = NSMenuItem(
+            title: "目标语言（当前：\(resolvedTarget.displayName)）",
+            action: nil,
+            keyEquivalent: ""
+        )
+        langHeader.isEnabled = false
+        menu.addItem(langHeader)
+
+        let quickLanguages = translation.quickTargetLanguages
+        for language in quickLanguages {
+            let item = NSMenuItem(
+                title: language.displayName,
+                action: #selector(selectTargetLanguageFromMenu(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = TargetLanguageChoice.preset(language)
+            item.state = translation.targetLanguage == .preset(language) ? .on : .off
+            menu.addItem(item)
+        }
+
+        if case .preset(let activePreset) = translation.targetLanguage,
+           !quickLanguages.contains(activePreset) {
+            let extraItem = NSMenuItem(
+                title: activePreset.displayName,
+                action: #selector(selectTargetLanguageFromMenu(_:)),
+                keyEquivalent: ""
+            )
+            extraItem.target = self
+            extraItem.representedObject = TargetLanguageChoice.preset(activePreset)
+            extraItem.state = .on
+            menu.addItem(extraItem)
+        } else if translation.targetLanguage == .custom {
+            let customTitle = translation.hasNonEmptyCustomTargetLanguage
+                ? "自定义：\(resolvedTarget.displayName)"
+                : "自定义（未填写）"
+            let extraItem = NSMenuItem(
+                title: customTitle,
+                action: #selector(selectTargetLanguageFromMenu(_:)),
+                keyEquivalent: ""
+            )
+            extraItem.target = self
+            extraItem.representedObject = TargetLanguageChoice.custom
+            extraItem.state = .on
+            menu.addItem(extraItem)
+        }
+
+        menu.addItem(moreLanguagesMenuItem(translation: translation))
+
+        menu.addItem(.separator())
+
         let hotkeys = viewModel.config.hotkeys
         menu.addItem(styleMenuItem(
             title: "原地翻译风格（\(hotkeys.inPlace.displayString) · \(viewModel.inPlaceStyleLabel)）",
@@ -184,6 +241,43 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openUpdatesAction() {
         mainWindowController.showAndActivate(tab: .general)
+    }
+
+    private func moreLanguagesMenuItem(translation: TranslationBehaviorConfig) -> NSMenuItem {
+        let parent = NSMenuItem(title: "更多语言…", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "更多语言…")
+        for language in translation.moreTargetLanguages {
+            let item = submenu.addItem(
+                withTitle: language.displayName,
+                action: #selector(selectTargetLanguageFromMenu(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = TargetLanguageChoice.preset(language)
+            item.state = translation.targetLanguage == .preset(language) ? .on : .off
+        }
+        submenu.addItem(.separator())
+        let customTitle = translation.hasNonEmptyCustomTargetLanguage
+            ? "自定义（\(translation.customTargetLanguage.trimmingCharacters(in: .whitespacesAndNewlines))）"
+            : "自定义…"
+        let customItem = submenu.addItem(
+            withTitle: customTitle,
+            action: #selector(selectTargetLanguageFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        customItem.target = self
+        customItem.representedObject = TargetLanguageChoice.custom
+        customItem.state = translation.targetLanguage == .custom ? .on : .off
+        parent.submenu = submenu
+        return parent
+    }
+
+    @objc private func selectTargetLanguageFromMenu(_ sender: NSMenuItem) {
+        guard let choice = sender.representedObject as? TargetLanguageChoice else { return }
+        viewModel.selectTargetLanguage(choice)
+        if choice == .custom && !viewModel.config.translation.hasNonEmptyCustomTargetLanguage {
+            mainWindowController.showAndActivate(tab: .languages)
+        }
     }
 
     private func styleMenuItem(title: String, selection: ActivePersonaSelection, action: Selector) -> NSMenuItem {
@@ -232,16 +326,37 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateStatusIcon(isTranslating: Bool) {
-        guard lastStatusIconBusyState != isTranslating else { return }
+        let badge = viewModel.menuBarLanguageShortLabel
+        guard lastStatusIconBusyState != isTranslating || lastStatusIconLanguageBadge != badge else { return }
         guard let button = statusItem?.button else { return }
         lastStatusIconBusyState = isTranslating
-        button.image = Self.makeStatusBarIcon(isTranslating: isTranslating)
+        lastStatusIconLanguageBadge = badge
+        button.image = Self.makeStatusBarIcon(isTranslating: isTranslating, languageBadge: badge)
     }
 
-    private static func makeStatusBarIcon(isTranslating: Bool) -> NSImage {
-        let size = NSSize(width: 24, height: 18)
-        let image = NSImage(size: size, flipped: false) { rect in
-            let boxRect = rect.insetBy(dx: 1.0, dy: 1.5)
+    private static func makeStatusBarIcon(isTranslating: Bool, languageBadge: String?) -> NSImage {
+        let keycapWidth: CGFloat = 24
+        let height: CGFloat = 18
+
+        let badgeAttr: NSAttributedString?
+        let totalWidth: CGFloat
+        if let badge = languageBadge, !badge.isEmpty {
+            let badgeFont = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: badgeFont,
+                .foregroundColor: NSColor.black
+            ]
+            let attr = NSAttributedString(string: badge, attributes: attrs)
+            badgeAttr = attr
+            totalWidth = ceil(keycapWidth + 3.0 + attr.size().width + 1.0)
+        } else {
+            badgeAttr = nil
+            totalWidth = keycapWidth
+        }
+
+        let size = NSSize(width: totalWidth, height: height)
+        let image = NSImage(size: size, flipped: false) { _ in
+            let boxRect = NSRect(x: 1.0, y: 1.5, width: keycapWidth - 2.0, height: height - 3.0)
             let path = NSBezierPath(roundedRect: boxRect, xRadius: 4.5, yRadius: 4.5)
 
             let font = NSFont.monospacedSystemFont(ofSize: 10.5, weight: .bold)
@@ -272,10 +387,23 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
                 path.stroke()
                 glyph.draw(at: glyphOrigin)
             }
+
+            if let badgeAttr {
+                let badgeSize = badgeAttr.size()
+                let badgeOrigin = NSPoint(
+                    x: keycapWidth + 2.5,
+                    y: (height - badgeSize.height) / 2.0 + 0.2
+                )
+                badgeAttr.draw(at: badgeOrigin)
+            }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = isTranslating ? "option1（翻译中…）" : "option1"
+        if let badge = languageBadge, !badge.isEmpty {
+            image.accessibilityDescription = isTranslating ? "option1（\(badge)，翻译中…）" : "option1（\(badge)）"
+        } else {
+            image.accessibilityDescription = isTranslating ? "option1（翻译中…）" : "option1"
+        }
         return image
     }
 }

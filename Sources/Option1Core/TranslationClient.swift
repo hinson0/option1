@@ -29,13 +29,38 @@ public protocol Translator: Sendable {
         _ text: String,
         mode: TranslationMode,
         direction: TranslationDirection,
+        nativeLanguage: TranslationLanguage,
+        targetLanguage: ResolvedTargetLanguage,
         config: APIConfig
     ) async throws -> String
 }
 
 public extension Translator {
+    func translate(
+        _ text: String,
+        mode: TranslationMode,
+        direction: TranslationDirection,
+        config: APIConfig
+    ) async throws -> String {
+        try await translate(
+            text,
+            mode: mode,
+            direction: direction,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: .english,
+            config: config
+        )
+    }
+
     func translate(_ text: String, mode: TranslationMode, config: APIConfig) async throws -> String {
-        try await translate(text, mode: mode, direction: .toEnglish, config: config)
+        try await translate(
+            text,
+            mode: mode,
+            direction: .toTarget,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: .english,
+            config: config
+        )
     }
 }
 
@@ -111,7 +136,9 @@ public final class TranslationClient: Translator, Sendable {
     public func translate(
         _ text: String,
         mode: TranslationMode,
-        direction: TranslationDirection = .toEnglish,
+        direction: TranslationDirection = .toTarget,
+        nativeLanguage: TranslationLanguage = .simplifiedChinese,
+        targetLanguage: ResolvedTargetLanguage = .english,
         config: APIConfig
     ) async throws -> String {
         let env = environment ?? ProcessInfo.processInfo.environment
@@ -137,7 +164,13 @@ public final class TranslationClient: Translator, Sendable {
 
         let payload = ChatCompletionRequest(
             model: effectiveModel,
-            messages: PromptBuilder.buildMessages(for: text, mode: mode, direction: direction),
+            messages: PromptBuilder.buildMessages(
+                for: text,
+                mode: mode,
+                direction: direction,
+                nativeLanguage: nativeLanguage,
+                targetLanguage: targetLanguage
+            ),
             temperature: temperature,
             stream: false
         )

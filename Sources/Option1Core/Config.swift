@@ -211,26 +211,55 @@ public struct PersonaConfig: Codable, Equatable, Sendable {
 
 public enum TranslationDirection: String, CaseIterable, Codable, Identifiable, Equatable, Sendable {
     case auto
-    case toEnglish
+    case toTarget
+
+    public static let toEnglish: TranslationDirection = .toTarget
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .auto: "自动中英互译"
-        case .toEnglish: "固定译为英文"
+        case .auto: "双向自动互译"
+        case .toTarget: "固定译为目标语言"
         }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        switch raw {
+        case "auto":
+            self = .auto
+        case "toTarget", "toEnglish":
+            self = .toTarget
+        default:
+            self = .auto
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
 public struct TranslationBehaviorConfig: Codable, Equatable, Sendable {
+    public var nativeLanguage: TranslationLanguage
+    public var targetLanguage: TargetLanguageChoice
+    public var customTargetLanguage: String
     public var direction: TranslationDirection
     public var showCardOnReadOnly: Bool
 
     public init(
+        nativeLanguage: TranslationLanguage = .simplifiedChinese,
+        targetLanguage: TargetLanguageChoice = .preset(.english),
+        customTargetLanguage: String = "",
         direction: TranslationDirection = .auto,
         showCardOnReadOnly: Bool = true
     ) {
+        self.nativeLanguage = nativeLanguage
+        self.targetLanguage = targetLanguage
+        self.customTargetLanguage = customTargetLanguage
         self.direction = direction
         self.showCardOnReadOnly = showCardOnReadOnly
     }
@@ -238,14 +267,64 @@ public struct TranslationBehaviorConfig: Codable, Equatable, Sendable {
     public static let `default` = TranslationBehaviorConfig()
 
     private enum CodingKeys: String, CodingKey {
+        case nativeLanguage
+        case targetLanguage
+        case customTargetLanguage
         case direction
         case showCardOnReadOnly
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.nativeLanguage = (try? container.decode(TranslationLanguage.self, forKey: .nativeLanguage)) ?? .simplifiedChinese
+        self.targetLanguage = (try? container.decode(TargetLanguageChoice.self, forKey: .targetLanguage)) ?? .preset(.english)
+        if targetLanguage == .preset(nativeLanguage) {
+            targetLanguage = .preset(TranslationLanguage.fallbackTarget(avoiding: nativeLanguage))
+        }
+        let customName = (try? container.decode(String.self, forKey: .customTargetLanguage)) ?? ""
+        self.customTargetLanguage = ResolvedTargetLanguage.sanitizeCustomName(customName)
         self.direction = (try? container.decode(TranslationDirection.self, forKey: .direction)) ?? .auto
         self.showCardOnReadOnly = (try? container.decode(Bool.self, forKey: .showCardOnReadOnly)) ?? true
+    }
+
+    public var resolvedTargetLanguage: ResolvedTargetLanguage {
+        ResolvedTargetLanguage.resolve(
+            choice: targetLanguage,
+            customName: customTargetLanguage,
+            nativeLanguage: nativeLanguage
+        )
+    }
+
+    public func resolvedTargetLanguage(for overrideChoice: TargetLanguageChoice) -> ResolvedTargetLanguage {
+        ResolvedTargetLanguage.resolve(
+            choice: overrideChoice,
+            customName: customTargetLanguage,
+            nativeLanguage: nativeLanguage
+        )
+    }
+
+    public var availableTargetLanguages: [TranslationLanguage] {
+        TranslationLanguage.allCases.filter { $0 != nativeLanguage }
+    }
+
+    public var quickTargetLanguages: [TranslationLanguage] {
+        availableTargetLanguages.filter { $0.isQuickDefault }
+    }
+
+    public var moreTargetLanguages: [TranslationLanguage] {
+        availableTargetLanguages.filter { !$0.isQuickDefault }
+    }
+
+    public var hasNonEmptyCustomTargetLanguage: Bool {
+        !customTargetLanguage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public mutating func updateNativeLanguage(_ newNative: TranslationLanguage) {
+        let previousNative = nativeLanguage
+        nativeLanguage = newNative
+        if case .preset(let currentTarget) = targetLanguage, currentTarget == newNative {
+            targetLanguage = .preset(previousNative == newNative ? TranslationLanguage.fallbackTarget(avoiding: newNative) : previousNative)
+        }
     }
 }
 
@@ -297,15 +376,18 @@ public struct UIConfig: Codable, Equatable, Sendable {
     public var appearance: AppAppearance
     public var menuBarClickAction: MenuBarClickAction
     public var hudPosition: HUDPosition
+    public var showMenuBarLanguageBadge: Bool
 
     public init(
         appearance: AppAppearance = .dark,
         menuBarClickAction: MenuBarClickAction = .openMainWindow,
-        hudPosition: HUDPosition = .bottomCenter
+        hudPosition: HUDPosition = .bottomCenter,
+        showMenuBarLanguageBadge: Bool = true
     ) {
         self.appearance = appearance
         self.menuBarClickAction = menuBarClickAction
         self.hudPosition = hudPosition
+        self.showMenuBarLanguageBadge = showMenuBarLanguageBadge
     }
 
     public static let `default` = UIConfig()
@@ -314,6 +396,7 @@ public struct UIConfig: Codable, Equatable, Sendable {
         case appearance
         case menuBarClickAction
         case hudPosition
+        case showMenuBarLanguageBadge
     }
 
     public init(from decoder: Decoder) throws {
@@ -321,6 +404,7 @@ public struct UIConfig: Codable, Equatable, Sendable {
         self.appearance = (try? container.decode(AppAppearance.self, forKey: .appearance)) ?? .dark
         self.menuBarClickAction = (try? container.decode(MenuBarClickAction.self, forKey: .menuBarClickAction)) ?? .openMainWindow
         self.hudPosition = (try? container.decode(HUDPosition.self, forKey: .hudPosition)) ?? .bottomCenter
+        self.showMenuBarLanguageBadge = (try? container.decode(Bool.self, forKey: .showMenuBarLanguageBadge)) ?? true
     }
 }
 

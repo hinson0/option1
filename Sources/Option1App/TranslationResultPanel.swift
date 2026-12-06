@@ -12,14 +12,33 @@ final class TranslationResultCardState: ObservableObject {
     @Published var sourceText: String = ""
     @Published var translatedText: String = ""
     @Published var hotkeyDisplay: String = "⌥1"
-    @Published var cardTitle: String = "只读选区译文"
+    @Published var cardTitle: String = "只读译文"
     @Published var selectedSelection: ActivePersonaSelection = .preset(.colloquial)
+    @Published var nativeLanguage: TranslationLanguage = .simplifiedChinese
+    @Published var selectedTargetChoice: TargetLanguageChoice = .preset(.english)
+    @Published var customTargetLanguage: String = ""
     @Published var modelName: String = APIConfig.defaultModel
     @Published var elapsedSeconds: TimeInterval = 0
     @Published var direction: TranslationDirection = .auto
     @Published var isRetranslating: Bool = false
     @Published var errorMessage: String?
     @Published var didCopy: Bool = false
+
+    var resolvedTargetLanguage: ResolvedTargetLanguage {
+        ResolvedTargetLanguage.resolve(
+            choice: selectedTargetChoice,
+            customName: customTargetLanguage,
+            nativeLanguage: nativeLanguage
+        )
+    }
+
+    var availableTargetLanguages: [TranslationLanguage] {
+        TranslationLanguage.allCases.filter { $0 != nativeLanguage }
+    }
+
+    var hasNonEmptyCustomTargetLanguage: Bool {
+        !customTargetLanguage.isEmpty
+    }
 }
 
 @MainActor
@@ -35,7 +54,7 @@ final class TranslationResultPanel: ResultCardPresenting {
     private var retranslateTask: Task<Void, Never>?
     private var copyFeedbackTask: Task<Void, Never>?
 
-    var onRetranslate: (@MainActor (_ text: String, _ selection: ActivePersonaSelection, _ direction: TranslationDirection) async throws -> (String, TimeInterval, String))?
+    var onRetranslate: (@MainActor (_ text: String, _ selection: ActivePersonaSelection, _ direction: TranslationDirection, _ nativeLanguage: TranslationLanguage, _ targetLanguage: ResolvedTargetLanguage) async throws -> (String, TimeInterval, String))?
 
     func showResult(_ payload: TranslationCardPayload) async {
         retranslateTask?.cancel()
@@ -44,10 +63,13 @@ final class TranslationResultPanel: ResultCardPresenting {
         state.sourceText = payload.sourceText
         state.translatedText = payload.translatedText
         state.hotkeyDisplay = payload.hotkeyDisplay
-        state.cardTitle = payload.presentation == .resultCard ? "浮窗对照译文" : "只读选区译文"
+        state.cardTitle = payload.presentation == .resultCard ? "浮窗对照" : "只读译文"
         state.modelName = payload.modelName
         state.elapsedSeconds = payload.elapsedSeconds
         state.direction = payload.direction
+        state.nativeLanguage = payload.nativeLanguage
+        state.selectedTargetChoice = payload.targetLanguageChoice
+        state.customTargetLanguage = ResolvedTargetLanguage.sanitizeCustomName(payload.customTargetLanguage)
         state.isRetranslating = false
         state.errorMessage = nil
         state.didCopy = false
@@ -104,8 +126,17 @@ final class TranslationResultPanel: ResultCardPresenting {
 
         let rootView = TranslationResultCardView(
             state: state,
+            onSelectTargetLanguage: { [weak self] targetChoice in
+                self?.triggerRetranslate(
+                    selection: self?.state.selectedSelection ?? .preset(.colloquial),
+                    targetChoice: targetChoice
+                )
+            },
             onSelectStyle: { [weak self] selection in
-                self?.triggerRetranslate(selection: selection)
+                self?.triggerRetranslate(
+                    selection: selection,
+                    targetChoice: self?.state.selectedTargetChoice ?? .preset(.english)
+                )
             },
             onCopy: { [weak self] in
                 self?.copyTranslatedText()
@@ -145,20 +176,23 @@ final class TranslationResultPanel: ResultCardPresenting {
         panel.orderFrontRegardless()
     }
 
-    private func triggerRetranslate(selection: ActivePersonaSelection) {
+    private func triggerRetranslate(selection: ActivePersonaSelection, targetChoice: TargetLanguageChoice) {
         guard let onRetranslate else { return }
         retranslateTask?.cancel()
         state.selectedSelection = selection
+        state.selectedTargetChoice = targetChoice
         state.isRetranslating = true
         state.errorMessage = nil
         state.didCopy = false
 
         let text = state.sourceText
         let direction = state.direction
+        let nativeLanguage = state.nativeLanguage
+        let resolvedTarget = state.resolvedTargetLanguage
         retranslateTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let (translated, elapsed, model) = try await onRetranslate(text, selection, direction)
+                let (translated, elapsed, model) = try await onRetranslate(text, selection, direction, nativeLanguage, resolvedTarget)
                 guard !Task.isCancelled else { return }
                 self.state.translatedText = translated
                 self.state.elapsedSeconds = elapsed
@@ -172,9 +206,11 @@ final class TranslationResultPanel: ResultCardPresenting {
             } catch is CancellationError {
                 return
             } catch let error as Option1Error {
+                guard !Task.isCancelled else { return }
                 self.state.isRetranslating = false
                 self.state.errorMessage = error.hudMessage
             } catch {
+                guard !Task.isCancelled else { return }
                 self.state.isRetranslating = false
                 self.state.errorMessage = error.localizedDescription
             }
@@ -409,6 +445,7 @@ final class TranslationResultPanel: ResultCardPresenting {
 
 private struct TranslationResultCardView: View {
     @ObservedObject var state: TranslationResultCardState
+    let onSelectTargetLanguage: (TargetLanguageChoice) -> Void
     let onSelectStyle: (ActivePersonaSelection) -> Void
     let onCopy: () -> Void
     let onClose: () -> Void
@@ -416,7 +453,7 @@ private struct TranslationResultCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Header
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Text(state.hotkeyDisplay)
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundStyle(Option1Theme.accentText)
@@ -424,6 +461,42 @@ private struct TranslationResultCardView: View {
                 Text(state.cardTitle)
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Option1Theme.textPrimary)
+
+                Menu {
+                    ForEach(state.availableTargetLanguages) { language in
+                        Button(language.displayName) {
+                            onSelectTargetLanguage(.preset(language))
+                        }
+                    }
+                    if state.hasNonEmptyCustomTargetLanguage {
+                        Divider()
+                        Button(state.customTargetLanguage) {
+                            onSelectTargetLanguage(.custom)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 10, weight: .medium))
+                        Text(state.resolvedTargetLanguage.displayName)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: 96, alignment: .leading)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(Option1Theme.textPrimary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Option1Theme.controlBackground)
+                    )
+                }
+                .accessibilityLabel("临时切换目标语言重译")
+                .accessibilityValue(state.resolvedTargetLanguage.displayName)
+                .menuStyle(.borderlessButton)
 
                 Menu {
                     ForEach(PersonaPreset.allCases) { preset in
@@ -443,7 +516,7 @@ private struct TranslationResultCardView: View {
                             .font(.system(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(Option1Theme.textPrimary)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -455,7 +528,7 @@ private struct TranslationResultCardView: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Button(action: onClose) {
                     Text("Esc")
@@ -481,7 +554,7 @@ private struct TranslationResultCardView: View {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("正在按「\(state.selectedSelection.styleLabel)」重新翻译…")
+                        Text("正在按「\(state.resolvedTargetLanguage.displayName) · \(state.selectedSelection.styleLabel)」重新翻译…")
                             .font(.system(size: 13))
                             .foregroundStyle(Option1Theme.textSecondary)
                     }

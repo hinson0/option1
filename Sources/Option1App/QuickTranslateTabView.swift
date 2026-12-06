@@ -16,114 +16,121 @@ struct QuickTranslateTabView: View {
     }
 
     private var livePreviewCard: some View {
-        HStack(alignment: .center, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("原地翻译与浮窗对照")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(Option1Theme.textPrimary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("原地翻译与浮窗对照")
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(Option1Theme.textPrimary)
 
-                Text("\(hotkeys.inPlace.displayString) 在输入框原地替换，只读选区可自动弹出浮卡。\(hotkeys.popup.displayString) 在浮窗对照原文和译文。两个快捷键可分别选择翻译风格。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Option1Theme.textSecondary)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                previewDemoButtons
-                    .padding(.top, 4)
-            }
-
-            Spacer(minLength: 4)
-
-            // Mini embedded editor preview
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    Text("T   B   I   </>")
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(Option1Theme.textTertiary)
-                    Spacer()
-                    Text(viewModel.previewDemoScene == .readOnly ? "只读网页 / PDF" : "可编辑输入框")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Option1Theme.textTertiary)
-                }
-                .padding(.bottom, 5)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Option1Theme.divider).frame(height: 1)
+                    Text("\(hotkeys.inPlace.displayString) 在输入框原地替换，只读选区可自动弹出浮卡。\(hotkeys.popup.displayString) 在浮窗对照原文和译文。两个快捷键共用目标语言，风格各自独立。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Option1Theme.textSecondary)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text(previewSampleText)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Option1Theme.textPrimary)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
+                Spacer(minLength: 4)
 
-                HStack {
-                    Spacer()
-                    HStack(spacing: 7) {
-                        HStack(spacing: 2.5) {
-                            ForEach([5.0, 9.0, 11.0, 8.0, 5.0], id: \.self) { h in
-                                Capsule()
-                                    .fill(Option1Theme.accentText)
-                                    .frame(width: 2.5, height: viewModel.previewDemoPhase == .translating ? h : 5)
-                            }
-                        }
-                        Text(previewHUDCaption)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color(nsColor: Option1Theme.hudTextNS))
+                // Mini embedded editor preview
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text("T   B   I   </>")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(Option1Theme.textTertiary)
+                        Spacer()
+                        Text(viewModel.previewDemoScene == .readOnly ? "只读网页 / PDF" : "可编辑输入框")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Option1Theme.textTertiary)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule()
-                            .fill(Color(nsColor: Option1Theme.hudBackgroundNS))
-                    )
-                    .overlay(
-                        Capsule()
-                            .stroke(Color(nsColor: Option1Theme.hudBorderNS), lineWidth: 1)
-                    )
-                    Spacer()
+                    .padding(.bottom, 5)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(Option1Theme.divider).frame(height: 1)
+                    }
+
+                    Text(previewSampleText)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Option1Theme.textPrimary)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
+
+                    HStack {
+                        Spacer()
+                        HStack(spacing: 7) {
+                            HStack(spacing: 2.5) {
+                                ForEach([5.0, 9.0, 11.0, 8.0, 5.0], id: \.self) { h in
+                                    Capsule()
+                                        .fill(Option1Theme.accentText)
+                                        .frame(width: 2.5, height: viewModel.previewDemoPhase == .translating ? h : 5)
+                                }
+                            }
+                            Text(previewHUDCaption)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color(nsColor: Option1Theme.hudTextNS))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule()
+                                .fill(Color(nsColor: Option1Theme.hudBackgroundNS))
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(Color(nsColor: Option1Theme.hudBorderNS), lineWidth: 1)
+                        )
+                        Spacer()
+                    }
                 }
+                .padding(12)
+                .frame(width: 280, height: 118)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Option1Theme.previewBackground)
+                )
             }
-            .padding(12)
-            .frame(width: 280, height: 126)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Option1Theme.previewBackground)
-            )
+
+            Rectangle()
+                .fill(Option1Theme.divider)
+                .frame(height: 1)
+
+            HStack(spacing: 8) {
+                previewDemoButton("试演原地替换", scene: .editable)
+                previewDemoButton("试演只读浮卡", scene: .readOnly)
+                previewDemoButton("试演浮窗对照", scene: .popup)
+
+                Spacer(minLength: 8)
+
+                Button {
+                    viewModel.selectTab(.languages)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 11))
+                        Text(viewModel.targetLanguageLabel)
+                            .font(.system(size: 11.5, weight: .medium))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9.5, weight: .semibold))
+                    }
+                    .foregroundStyle(Option1Theme.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Option1Theme.controlBackground.opacity(0.7))
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("当前目标语言：\(viewModel.targetLanguageLabel)，前往翻译语言设置")
+            }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 16)
+        .padding(.vertical, 15)
         .background(Option1Theme.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: Option1Theme.cardRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Option1Theme.cardRadius, style: .continuous)
                 .stroke(Option1Theme.border, lineWidth: 1)
         )
-    }
-
-    private var previewDemoButtons: some View {
-        let editable = previewDemoButton("试演原地替换", scene: .editable)
-        let readOnly = previewDemoButton("试演只读浮卡", scene: .readOnly)
-        let popup = previewDemoButton("试演浮窗对照", scene: .popup)
-
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                editable
-                readOnly
-                popup
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    editable
-                    readOnly
-                }
-                popup
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                editable
-                readOnly
-                popup
-            }
-        }
     }
 
     private func previewDemoButton(_ title: String, scene: Option1ViewModel.PreviewDemoScene) -> some View {
@@ -143,41 +150,91 @@ struct QuickTranslateTabView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    private var previewSampleOutput: String {
+        let target = viewModel.resolvedTargetLanguage
+        switch target.preset {
+        case .english:
+            return "I'll send it right over as soon as I wrap this up."
+        case .japanese:
+            return "この要件、直し終わったらすぐ送るね。"
+        case .korean:
+            return "이거 수정 끝나자마자 바로 보내줄게."
+        case .cantonese:
+            return "呢个需求改完我即刻发畀你。"
+        case .traditionalChinese:
+            return "這個需求改完我馬上發給你。"
+        case .french:
+            return "Je t'envoie ça dès que j'ai fini les modifs."
+        case .german:
+            return "Ich schick dir das sofort, sobald ich fertig bin."
+        case .spanish:
+            return "En cuanto termine este cambio te lo mando."
+        case .russian:
+            return "Как только доделаю правки, сразу скину тебе."
+        case .simplifiedChinese:
+            return "这个需求改完我马上发你。"
+        case nil:
+            return "【\(target.displayName)】这个需求改完我马上发你。"
+        }
+    }
+
+    private var previewReadOnlyInput: String {
+        switch viewModel.resolvedTargetLanguage.preset {
+        case .japanese:
+            return "設定と状態をきれいに分離できます。"
+        case .korean:
+            return "설정과 상태를 깔끔하게 분리합니다."
+        case .cantonese:
+            return "咁样就可以将配置同状态分得好干净。"
+        case .french:
+            return "Cela découple proprement la configuration de l'état."
+        case .german:
+            return "Dies entkoppelt Konfiguration und Zustand sauber."
+        case .spanish:
+            return "Esto desacopla limpiamente la configuración del estado."
+        case .russian:
+            return "Это аккуратно отделяет конфигурацию от состояния."
+        default:
+            return "This cleanly decouples config from state."
+        }
+    }
+
     private var previewSampleText: String {
         switch (viewModel.previewDemoScene, viewModel.previewDemoPhase) {
         case (.editable, .ready), (.editable, .translating):
             return "这个需求改完我马上发你"
         case (.editable, .done):
-            return "I'll send it right over as soon as I wrap this up."
+            return previewSampleOutput
         case (.readOnly, .ready), (.readOnly, .translating):
-            return "This cleanly decouples config from state."
+            return previewReadOnlyInput
         case (.readOnly, .done):
             return "浮卡译文：这个方案把配置和状态解耦得很干净。"
         case (.popup, .ready), (.popup, .translating):
-            return "我会尽快回复你。"
+            return "这个需求改完我马上发你"
         case (.popup, .done):
-            return "原文：我会尽快回复你。\n译文：I'll get back to you soon."
+            return "原文：这个需求改完我马上发你\n译文：\(previewSampleOutput)"
         }
     }
 
     private var previewHUDCaption: String {
+        let langLabel = viewModel.targetLanguageLabel
         switch (viewModel.previewDemoScene, viewModel.previewDemoPhase) {
         case (.editable, .ready):
-            return "按 \(hotkeys.inPlace.displayString) 原地直替"
+            return "按 \(hotkeys.inPlace.displayString) 原地直替（\(langLabel)）"
         case (.editable, .translating), (.readOnly, .translating):
-            return "翻译中 · \(viewModel.inPlaceStyleLabel)"
+            return "翻译中 · \(langLabel) · \(viewModel.inPlaceStyleLabel)"
         case (.editable, .done):
-            return "已原地替换 · ⌘Z 可撤回"
+            return "已译为\(langLabel) · ⌘Z 可撤回"
         case (.readOnly, .ready):
             return "选中按 \(hotkeys.inPlace.displayString) 弹浮卡"
         case (.readOnly, .done):
             return "已弹出译文浮卡 · Esc 关闭"
         case (.popup, .ready):
-            return "按 \(hotkeys.popup.displayString) 浮窗对照"
+            return "按 \(hotkeys.popup.displayString) 浮窗对照（\(langLabel)）"
         case (.popup, .translating):
-            return "翻译中 · \(viewModel.popupStyleLabel)"
+            return "翻译中 · \(langLabel) · \(viewModel.popupStyleLabel)"
         case (.popup, .done):
-            return "已显示对照译文 · 可复制"
+            return "已显示对照译文 · 可切语种重译"
         }
     }
 
@@ -253,25 +310,6 @@ struct QuickTranslateTabView: View {
                     set: { viewModel.selectPopupStyle($0) }
                 )
             )
-
-            Option1RowDivider()
-
-            Option1SettingRow(
-                title: "翻译方向",
-                subtitle: "选中英文按快捷键时自动译为中文，中文译为英文；也可锁定译为英文"
-            ) {
-                Picker("", selection: Binding(
-                    get: { viewModel.config.translation.direction },
-                    set: { viewModel.updateDirection($0) }
-                )) {
-                    ForEach(TranslationDirection.allCases) { dir in
-                        Text(dir.displayName).tag(dir)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 148)
-                .accessibilityLabel("翻译方向")
-            }
 
             Option1RowDivider()
 
