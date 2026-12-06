@@ -59,20 +59,17 @@ public enum ActivePersonaSelection: Codable, Equatable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         if container.contains(.custom) {
+            _ = try container.nestedContainer(keyedBy: PresetAssociatedKeys.self, forKey: .custom)
             self = .custom
             return
         }
-        if let nested = try? container.nestedContainer(keyedBy: PresetAssociatedKeys.self, forKey: .preset),
-           let raw = try? nested.decode(String.self, forKey: ._0) {
-            if let preset = PersonaPreset(rawValue: raw) {
-                self = .preset(preset)
-            } else {
-                // Resilient migration for removed legacy presets (e.g. technical/legal/advertising)
-                self = .preset(.computerScience)
-            }
+        guard container.contains(.preset) else {
+            self = .preset(.formal)
             return
         }
-        self = .preset(.computerScience)
+        let nested = try container.nestedContainer(keyedBy: PresetAssociatedKeys.self, forKey: .preset)
+        let raw = try nested.decode(String.self, forKey: ._0)
+        self = .preset(PersonaPreset(rawValue: raw) ?? .formal)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -88,29 +85,43 @@ public enum ActivePersonaSelection: Codable, Equatable, Hashable, Sendable {
 }
 
 public struct PersonaConfig: Codable, Equatable, Sendable {
-    public var selection: ActivePersonaSelection
+    public var inPlaceSelection: ActivePersonaSelection
+    public var popupSelection: ActivePersonaSelection
     public var customText: String
     public var presetPrompts: [String: String]
 
     public init(
-        selection: ActivePersonaSelection = .preset(.computerScience),
+        inPlaceSelection: ActivePersonaSelection = .preset(.colloquial),
+        popupSelection: ActivePersonaSelection = .preset(.formal),
         customText: String = "",
         presetPrompts: [String: String] = [:]
     ) {
-        self.selection = selection
+        self.inPlaceSelection = inPlaceSelection
+        self.popupSelection = popupSelection
         self.customText = customText
         self.presetPrompts = presetPrompts
     }
 
     private enum CodingKeys: String, CodingKey {
-        case selection
+        case inPlaceSelection
+        case popupSelection
         case customText
         case presetPrompts
     }
 
+    private enum LegacyCodingKeys: String, CodingKey {
+        case selection
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.selection = (try? container.decode(ActivePersonaSelection.self, forKey: .selection)) ?? .preset(.computerScience)
+        self.inPlaceSelection = (try? container.decode(ActivePersonaSelection.self, forKey: .inPlaceSelection)) ?? .preset(.colloquial)
+        if container.contains(.inPlaceSelection) || container.contains(.popupSelection) {
+            self.popupSelection = (try? container.decode(ActivePersonaSelection.self, forKey: .popupSelection)) ?? .preset(.formal)
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
+            self.popupSelection = (try? legacy.decode(ActivePersonaSelection.self, forKey: .selection)) ?? .preset(.formal)
+        }
         self.customText = (try? container.decode(String.self, forKey: .customText)) ?? ""
         self.presetPrompts = (try? container.decode([String: String].self, forKey: .presetPrompts)) ?? [:]
     }
@@ -138,26 +149,21 @@ public struct PersonaConfig: Codable, Equatable, Sendable {
         return override != preset.instruction
     }
 
-    public var activeEditorText: String {
-        get {
-            switch selection {
-            case .preset(let preset):
-                return prompt(for: preset)
-            case .custom:
-                return customText
-            }
-        }
-        set {
-            switch selection {
-            case .preset(let preset):
-                setPrompt(newValue, for: preset)
-            case .custom:
-                customText = newValue
-            }
+    public func editorText(for selection: ActivePersonaSelection) -> String {
+        switch selection {
+        case .preset(let preset): return prompt(for: preset)
+        case .custom: return customText
         }
     }
 
-    public var canResetActivePrompt: Bool {
+    public mutating func setEditorText(_ text: String, for selection: ActivePersonaSelection) {
+        switch selection {
+        case .preset(let preset): setPrompt(text, for: preset)
+        case .custom: customText = text
+        }
+    }
+
+    public func canResetPrompt(for selection: ActivePersonaSelection) -> Bool {
         switch selection {
         case .preset(let preset):
             return isPromptCustomized(for: preset)
@@ -166,7 +172,7 @@ public struct PersonaConfig: Codable, Equatable, Sendable {
         }
     }
 
-    public mutating func resetActivePrompt() {
+    public mutating func resetPrompt(for selection: ActivePersonaSelection) {
         switch selection {
         case .preset(let preset):
             resetPrompt(for: preset)
@@ -179,7 +185,15 @@ public struct PersonaConfig: Codable, Equatable, Sendable {
         .colloquial(prompt(for: .colloquial))
     }
 
-    public var resolvedMode: TranslationMode {
+    public var resolvedInPlaceMode: TranslationMode {
+        resolvedMode(for: inPlaceSelection)
+    }
+
+    public var resolvedPopupMode: TranslationMode {
+        resolvedMode(for: popupSelection)
+    }
+
+    public func resolvedMode(for selection: ActivePersonaSelection) -> TranslationMode {
         switch selection {
         case .preset(.colloquial):
             return resolvedColloquialMode

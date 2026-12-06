@@ -4,14 +4,15 @@ import Testing
 
 @Suite("ConfigTests")
 struct ConfigTests {
-    @Test("Default config targets DeepSeek OpenAI-compatible API and Option+1/2/3 hotkeys")
+    @Test("Default config targets DeepSeek OpenAI-compatible API and Option+1/2 hotkeys")
     func defaultsAreCorrect() {
         let config = AppConfig.default
         #expect(config.api.baseURL == "https://api.deepseek.com/v1")
         #expect(config.api.model == "deepseek-chat")
         #expect(config.api.apiKey == "")
         #expect(config.hotkeys == .default)
-        #expect(config.persona.selection == .preset(.computerScience))
+        #expect(config.persona.inPlaceSelection == .preset(.colloquial))
+        #expect(config.persona.popupSelection == .preset(.formal))
         #expect(config.translation.direction == .auto)
         #expect(config.translation.showCardOnReadOnly == true)
         #expect(config.ui.appearance == .dark)
@@ -56,16 +57,24 @@ struct ConfigTests {
         let store = ConfigStore(fileURL: fileURL)
         let saved = AppConfig(
             api: APIConfig(apiKey: "sk-test-secret", baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat"),
-            persona: PersonaConfig(selection: .custom, customText: "Senior backend engineer reviewing a PR"),
+            persona: PersonaConfig(
+                inPlaceSelection: .preset(.medical),
+                popupSelection: .custom,
+                customText: "Senior backend engineer reviewing a PR",
+                presetPrompts: ["medical": "Clinical style"]
+            ),
             hotkeys: HotkeyConfig(
-                colloquial: HotkeyBinding(keyCode: 12, modifiers: [.option]),
-                persona: HotkeyBinding(keyCode: 13, modifiers: [.option])
+                inPlace: HotkeyBinding(keyCode: 12, modifiers: [.option]),
+                popup: HotkeyBinding(keyCode: 13, modifiers: [.option])
             )
         )
 
         try store.save(saved)
         let loaded = store.load()
         #expect(loaded == saved)
+        let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any])
+        let persona = try #require(json["persona"] as? [String: Any])
+        #expect(Set(persona.keys) == ["inPlaceSelection", "popupSelection", "customText", "presetPrompts"])
 
         let dirAttrs = try FileManager.default.attributesOfItem(atPath: configDir.path)
         let fileAttrs = try FileManager.default.attributesOfItem(atPath: fileURL.path)
@@ -153,7 +162,7 @@ struct ConfigTests {
         #expect(persona.prompt(for: .colloquial) == PersonaPreset.colloquial.instruction)
     }
 
-    @Test("Legacy config preserves API key and custom hotkeys while defaulting the popup slot")
+    @Test("Legacy config preserves API key and custom hotkeys and migrates the selected style to popup")
     func legacyConfigPreservesAPIKeyAndHotkeys() throws {
         let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("option1-legacy-\(UUID().uuidString)")
         let fileURL = tempRoot.appendingPathComponent("config.json")
@@ -173,7 +182,8 @@ struct ConfigTests {
           },
           "persona": {
             "customText": "my custom prompt",
-            "selection": { "preset": { "_0": "technical" } }
+            "selection": { "preset": { "_0": "medical" } },
+            "presetPrompts": { "medical": " my medical prompt ", "academic": "my paper prompt" }
           }
         }
         """
@@ -182,12 +192,68 @@ struct ConfigTests {
         let loaded = ConfigStore(fileURL: fileURL).load()
         #expect(loaded.api.apiKey == "sk-keep-me")
         #expect(loaded.persona.customText == "my custom prompt")
-        #expect(loaded.persona.selection == .preset(.computerScience))
-        #expect(loaded.hotkeys.colloquial == HotkeyBinding(keyCode: 12, modifiers: [.option]))
-        #expect(loaded.hotkeys.persona == HotkeyBinding(keyCode: 17, modifiers: [.control, .shift]))
-        #expect(loaded.hotkeys.popup.displayString == "⌥3")
+        #expect(loaded.persona.inPlaceSelection == .preset(.colloquial))
+        #expect(loaded.persona.popupSelection == .preset(.medical))
+        #expect(loaded.persona.presetPrompts == ["medical": " my medical prompt ", "academic": "my paper prompt"])
+        #expect(loaded.persona.resolvedPopupMode == .persona(label: "医疗", instruction: " my medical prompt "))
+        #expect(loaded.hotkeys.inPlace == HotkeyBinding(keyCode: 12, modifiers: [.option]))
+        #expect(loaded.hotkeys.popup == HotkeyBinding(keyCode: 17, modifiers: [.control, .shift]))
         #expect(loaded.update.autoCheckEnabled == true)
         #expect(loaded.update.lastCheckDate == nil)
+    }
+
+    @Test("Either new style key takes precedence over legacy selection")
+    func partialNewStyleSelections() throws {
+        func decode(_ json: String) throws -> PersonaConfig {
+            try JSONDecoder().decode(PersonaConfig.self, from: Data(json.utf8))
+        }
+        let inPlaceOnly = try decode(#"{"inPlaceSelection":{"custom":{}},"selection":{"custom":{}}}"#)
+        #expect(inPlaceOnly == PersonaConfig(inPlaceSelection: .custom))
+        let popupOnly = try decode(#"{"popupSelection":{"custom":{}},"selection":{"preset":{"_0":"academic"}}}"#)
+        #expect(popupOnly == PersonaConfig(popupSelection: .custom))
+        #expect(try decode(#"{"inPlaceSelection":null,"popupSelection":false,"selection":{"custom":{}}}"#) == .default)
+        #expect(try decode(#"{"selection":{"custom":{}}}"#) == PersonaConfig(popupSelection: .custom))
+        #expect(try decode(#"{"selection":{"custom":false}}"#) == .default)
+        #expect(try decode("{}") == .default)
+    }
+
+    @Test("Removed and unknown presets fall back to formal", arguments: ["technical", "legal", "advertising", "unknown"])
+    func legacyStyleFallback(rawValue: String) throws {
+        let selection = #"{"preset":{"_0":"\#(rawValue)"}}"#
+        let decoder = JSONDecoder()
+        #expect(try decoder.decode(ActivePersonaSelection.self, from: Data(selection.utf8)) == .preset(.formal))
+        let json = #"{"selection":\#(selection)}"#
+        let persona = try decoder.decode(PersonaConfig.self, from: Data(json.utf8))
+        #expect(persona.popupSelection == .preset(.formal))
+        #expect(persona.inPlaceSelection == .preset(.colloquial))
+    }
+
+    @Test("The editor changes the selected prompt independently of both slot assignments")
+    func editsAndResetsStyleLibrary() {
+        var persona = PersonaConfig(inPlaceSelection: .preset(.medical), popupSelection: .custom)
+        let selections = PersonaPreset.allCases.map(ActivePersonaSelection.preset) + [.custom]
+        for selection in selections {
+            let original = persona.editorText(for: selection)
+            #expect(!persona.canResetPrompt(for: selection))
+            persona.setEditorText(" edited ", for: selection)
+            #expect(persona.editorText(for: selection) == " edited ")
+            #expect(persona.canResetPrompt(for: selection))
+            switch selection {
+            case .preset(.colloquial):
+                #expect(persona.resolvedMode(for: selection) == .colloquial(" edited "))
+            case .preset(let preset):
+                #expect(persona.resolvedMode(for: selection) == .persona(label: preset.displayName, instruction: " edited "))
+            case .custom:
+                #expect(persona.resolvedPopupMode == .persona(label: "自定义", instruction: "edited"))
+            }
+            persona.resetPrompt(for: selection)
+            #expect(persona.editorText(for: selection) == original)
+            #expect(!persona.canResetPrompt(for: selection))
+        }
+        #expect(persona.inPlaceSelection == .preset(.medical))
+        #expect(persona.popupSelection == .custom)
+        #expect(persona.resolvedInPlaceMode == .persona(label: "医疗", instruction: PersonaPreset.medical.instruction))
+        #expect(persona.resolvedPopupMode == persona.resolvedColloquialMode)
     }
 
     @Test("UpdateConfig persists autoCheckEnabled, lastCheckDate and lastAttemptDate")

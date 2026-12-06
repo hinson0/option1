@@ -231,15 +231,7 @@ public actor TranslationCoordinator {
             await restoreClipboardIfNeeded()
             let elapsed = Date().timeIntervalSince(startTime)
             let trimmedModel = config.api.model.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hotkeyDisplay: String
-            if presentation == .resultCard {
-                hotkeyDisplay = config.hotkeys.popup.displayString
-            } else {
-                hotkeyDisplay = switch mode {
-                case .colloquial: config.hotkeys.colloquial.displayString
-                case .persona: config.hotkeys.persona.displayString
-                }
-            }
+            let hotkeyDisplay = (presentation == .resultCard) ? config.hotkeys.popup.displayString : config.hotkeys.inPlace.displayString
             let payload = TranslationCardPayload(
                 sourceText: captured.text,
                 translatedText: translated,

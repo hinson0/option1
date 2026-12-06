@@ -311,19 +311,20 @@ struct TranslationCoordinatorTests {
 
         var cfg = testConfig()
         cfg.translation = TranslationBehaviorConfig(direction: .auto, showCardOnReadOnly: true)
-        await coordinator.triggerAndWait(mode: .colloquial(), config: cfg, environment: [:])
+        cfg.persona.inPlaceSelection = .preset(.formal)
+        await coordinator.triggerAndWait(mode: cfg.persona.resolvedInPlaceMode, config: cfg, environment: [:])
 
         #expect(await interactor.pasteCount == 0)
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
-        #expect(await hud.events == [.translating("口语"), .hidden])
+        #expect(await hud.events == [.translating("书面"), .hidden])
 
         let payloads = await card.shownPayloads
         #expect(payloads.count == 1)
         #expect(payloads.first?.sourceText == "This cleanly decouples config from state.")
         #expect(payloads.first?.translatedText == "这个方案把配置和状态解耦得很干净。")
-        #expect(payloads.first?.modeLabel == "口语")
+        #expect(payloads.first?.modeLabel == "书面")
         #expect(payloads.first?.hotkeyDisplay == "⌥1")
         #expect(payloads.first?.presentation == .auto)
         #expect(await translator.calls.first?.direction == .auto)
@@ -346,20 +347,21 @@ struct TranslationCoordinatorTests {
             resultCard: card
         )
 
-        await coordinator.triggerAndWait(mode: .colloquial(), config: testConfig(), environment: [:], presentation: .resultCard)
+        let cfg = testConfig()
+        await coordinator.triggerAndWait(mode: cfg.persona.resolvedPopupMode, config: cfg, environment: [:], presentation: .resultCard)
 
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
         #expect(await clipboard.restoreCount == 1)
         #expect(await clipboard.writtenStrings.isEmpty)
         #expect(await interactor.pasteCount == 0)
-        #expect(await hud.events == [.translating("口语"), .hidden])
+        #expect(await hud.events == [.translating("书面"), .hidden])
 
         let payloads = await card.shownPayloads
         #expect(payloads.count == 1)
         #expect(payloads.first?.sourceText == "选中这段")
         #expect(payloads.first?.translatedText == "Translated: 选中这段")
         #expect(payloads.first?.presentation == .resultCard)
-        #expect(payloads.first?.hotkeyDisplay == "⌥3")
+        #expect(payloads.first?.hotkeyDisplay == "⌥2")
     }
 
     @Test("Whole-box and read-only previews show cards with automatic read-only cards disabled", arguments: [
@@ -486,7 +488,7 @@ struct TranslationCoordinatorTests {
         let payloads = await card.shownPayloads
         #expect(payloads.count == 1)
         #expect(payloads.first?.translatedText == "LATEST_CARD")
-        #expect(payloads.first?.hotkeyDisplay == "⌥2")
+        #expect(payloads.first?.hotkeyDisplay == "⌥1")
         #expect(await interactor.pasteCount == 0)
         #expect(await clipboard.currentValue == "ORIGINAL_USER_CLIPBOARD")
     }

@@ -43,13 +43,10 @@ public struct HotkeyBinding: Codable, Equatable, Hashable, Sendable {
     }
 
     /// Option+1 (`kVK_ANSI_1` = 18)
-    public static let defaultColloquial = HotkeyBinding(keyCode: 18, modifiers: [.option])
+    public static let defaultInPlace = HotkeyBinding(keyCode: 18, modifiers: [.option])
 
     /// Option+2 (`kVK_ANSI_2` = 19)
-    public static let defaultPersona = HotkeyBinding(keyCode: 19, modifiers: [.option])
-
-    /// Option+3 (`kVK_ANSI_3` = 20)
-    public static let defaultPopup = HotkeyBinding(keyCode: 20, modifiers: [.option])
+    public static let defaultPopup = HotkeyBinding(keyCode: 19, modifiers: [.option])
 
     public enum ValidationError: Error, Equatable, Sendable {
         case missingModifier
@@ -111,21 +108,19 @@ public struct HotkeyBinding: Codable, Equatable, Hashable, Sendable {
 }
 
 public struct HotkeyConfig: Codable, Equatable, Sendable {
-    public var colloquial: HotkeyBinding
-    public var persona: HotkeyBinding
+    public var inPlace: HotkeyBinding
     public var popup: HotkeyBinding
 
     public init(
-        colloquial: HotkeyBinding = .defaultColloquial,
-        persona: HotkeyBinding = .defaultPersona,
+        inPlace: HotkeyBinding = .defaultInPlace,
         popup: HotkeyBinding = .defaultPopup
     ) {
-        self.colloquial = colloquial
-        self.persona = persona
+        self.inPlace = inPlace
         self.popup = popup
     }
 
     private enum CodingKeys: String, CodingKey {
+        case inPlace
         case colloquial
         case persona
         case popup
@@ -140,11 +135,18 @@ public struct HotkeyConfig: Codable, Equatable, Sendable {
             return binding
         }
 
+        // Legacy popup was the third slot. Only read it when the new schema is present.
+        let isNewSchema = container.contains(.inPlace)
         self.init(
-            colloquial: decodeBinding(forKey: .colloquial, fallback: .defaultColloquial),
-            persona: decodeBinding(forKey: .persona, fallback: .defaultPersona),
-            popup: decodeBinding(forKey: .popup, fallback: .defaultPopup)
+            inPlace: decodeBinding(forKey: isNewSchema ? .inPlace : .colloquial, fallback: .defaultInPlace),
+            popup: decodeBinding(forKey: isNewSchema ? .popup : .persona, fallback: .defaultPopup)
         )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(inPlace, forKey: .inPlace)
+        try container.encode(popup, forKey: .popup)
     }
 
     public static let `default` = HotkeyConfig()

@@ -4,6 +4,19 @@ import Testing
 
 @Suite("PromptBuilderTests")
 struct PromptBuilderTests {
+    @Test("Both directions include the same silent correction and filler rule", arguments: TranslationDirection.allCases)
+    func globalCleanupRule(direction: TranslationDirection) {
+        let input = "嗯，那个，明天见。"
+        let messages = PromptBuilder.buildMessages(for: input, mode: .colloquial(), direction: direction)
+        let rule = """
+        4. Silently infer and correct obvious typos, homophone mistakes, or speech-to-text errors from context. Omit meaningless filler words and verbal disfluencies (e.g. "嗯", "呃", "那个", "就是说", "uh", "um"), while preserving genuine tone and emotional nuance.
+        """
+        #expect(messages[0].content.components(separatedBy: .newlines).contains(rule))
+        #expect(messages[0].content.contains("Target style:"))
+        #expect(!messages[0].content.localizedCaseInsensitiveContains("persona"))
+        #expect(messages[1].content == input)
+    }
+
     @Test("Colloquial mode builds lively US/UK spoken prompt with recognized Chinese loan expressions")
     func colloquialPrompt() {
         let messages = PromptBuilder.buildMessages(for: "等会一起吃个饭？", mode: .colloquial())
