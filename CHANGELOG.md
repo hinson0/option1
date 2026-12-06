@@ -2,6 +2,23 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.5.0] - 2026-12-06
+
+### Added
+- **Multilingual & Cantonese bidirectional translation across macOS and Windows**:
+  - Added a dedicated **「翻译语言」 (Translation Languages)** sidebar tab on both platforms with a 1-click keycap grid for 10 built-in languages (`英语`, `日语`, `韩语`, `粤语`, `繁体中文`, `法语`, `德语`, `西班牙语`, `俄语`, `简体中文`) plus a single **Custom** language/dialect fallback slot (e.g., `四川话`, `泰语`, `文言文`).
+  - Added configurable **Native Language** (defaults to Simplified Chinese with automatic native/target conflict avoidance) and **Translation Direction** (`双向自动互译` / `固定译为目标语言`), including vernacular Cantonese detection and authentic wording rules for Chinese ↔ Cantonese and automatic fallback to your native language for third-party languages.
+  - Added 1-click quick language switching (top 4 languages + `更多语言…` submenu) in both the macOS menu-bar menu and Windows system-tray menu while keeping `⌥1`/`⌥2` (`Ctrl+1`/`Ctrl+2`) sharing one global target language.
+  - Added the **「菜单栏显示当前语种短标」** setting in macOS **General & Appearance** (enabled by default) to display a monochrome language badge beside `[⌥1]` when targeting a non-English language (e.g., `[⌥1] 粤`, `[⌥1] 日`), paired with language-aware status HUD labels (`翻译中 · 粤语 · 口语`) and sidebar status readouts.
+  - Added an inline target-language selector to the floating comparison and read-only result cards on both platforms for temporary per-card retranslation without altering the global target language.
+
+### Changed
+- **Language-agnostic style presets**: Updated all 5 built-in default style instructions (`口语化`, `书面`, `计算机`, `医疗`, `学术`) to work naturally across any target language while keeping user-customized prompts and silent typo/filler cleanup intact.
+- **Settings UI polish & lossless config compatibility**:
+  - Reworked the macOS **Quick Translation** live preview card so the 3 demo buttons span a clean full-width bottom bar with language-reactive preview samples and a direct shortcut to **翻译语言**.
+  - Updated the macOS **Model** tab icon to `brain` and removed redundant legacy `.smart1` migration copy from the local config caption.
+  - Automatically migrates legacy `"toEnglish"` direction values to `"toTarget"` and defaults missing language fields to Simplified Chinese ↔ English.
+
 ## [2.4.0] - 2026-12-06
 
 ### Changed
