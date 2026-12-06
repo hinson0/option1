@@ -237,7 +237,10 @@ struct QuickTranslateTabView: View {
             styleRow(
                 title: "原地翻译风格",
                 subtitle: "按 \(hotkeys.inPlace.displayString) 翻译时生效（默认口语化）",
-                selection: Binding(get: { viewModel.config.persona.inPlaceSelection }, set: viewModel.selectInPlaceStyle)
+                selection: Binding(
+                    get: { viewModel.config.persona.inPlaceSelection },
+                    set: { viewModel.selectInPlaceStyle($0) }
+                )
             )
 
             Option1RowDivider()
@@ -245,7 +248,10 @@ struct QuickTranslateTabView: View {
             styleRow(
                 title: "浮窗对照风格",
                 subtitle: "按 \(hotkeys.popup.displayString) 浮窗对照时生效（默认书面）",
-                selection: Binding(get: { viewModel.config.persona.popupSelection }, set: viewModel.selectPopupStyle)
+                selection: Binding(
+                    get: { viewModel.config.persona.popupSelection },
+                    set: { viewModel.selectPopupStyle($0) }
+                )
             )
 
             Option1RowDivider()

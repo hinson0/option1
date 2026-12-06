@@ -60,7 +60,7 @@ struct PromptsTabView: View {
                     TextEditor(
                         text: Binding(
                             get: { viewModel.editingPromptText },
-                            set: viewModel.updateEditingPromptText
+                            set: { viewModel.updateEditingPromptText($0) }
                         )
                     )
                     .font(.system(size: 13))
