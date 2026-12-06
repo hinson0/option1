@@ -4,6 +4,8 @@ import Option1Core
 struct QuickTranslateTabView: View {
     @ObservedObject var viewModel: Option1ViewModel
 
+    private var hotkeys: HotkeyConfig { viewModel.config.hotkeys }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             livePreviewCard
@@ -20,7 +22,7 @@ struct QuickTranslateTabView: View {
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(Option1Theme.textPrimary)
 
-                Text("\(viewModel.config.hotkeys.colloquial.displayString) / \(viewModel.config.hotkeys.persona.displayString) 在输入框原地替换，只读选区可自动弹出浮卡。\(viewModel.config.hotkeys.popup.displayString) 用当前 Persona 在浮窗对照原文和译文。")
+                Text("\(hotkeys.inPlace.displayString) 在输入框原地替换，只读选区可自动弹出浮卡。\(hotkeys.popup.displayString) 在浮窗对照原文和译文。两个快捷键可分别选择翻译风格。")
                     .font(.system(size: 12))
                     .foregroundStyle(Option1Theme.textSecondary)
                     .lineSpacing(3)
@@ -161,21 +163,19 @@ struct QuickTranslateTabView: View {
     private var previewHUDCaption: String {
         switch (viewModel.previewDemoScene, viewModel.previewDemoPhase) {
         case (.editable, .ready):
-            return "按 \(viewModel.config.hotkeys.colloquial.displayString) 原地直替"
-        case (.editable, .translating):
-            return "翻译中 · 口语"
+            return "按 \(hotkeys.inPlace.displayString) 原地直替"
+        case (.editable, .translating), (.readOnly, .translating):
+            return "翻译中 · \(viewModel.inPlaceStyleLabel)"
         case (.editable, .done):
             return "已原地替换 · ⌘Z 可撤回"
         case (.readOnly, .ready):
-            return "选中按 \(viewModel.config.hotkeys.colloquial.displayString) 弹浮卡"
-        case (.readOnly, .translating):
-            return "只读选区 · 翻译中"
+            return "选中按 \(hotkeys.inPlace.displayString) 弹浮卡"
         case (.readOnly, .done):
             return "已弹出译文浮卡 · Esc 关闭"
         case (.popup, .ready):
-            return "按 \(viewModel.config.hotkeys.popup.displayString) 浮窗对照"
+            return "按 \(hotkeys.popup.displayString) 浮窗对照"
         case (.popup, .translating):
-            return "浮窗对照 · 翻译中"
+            return "翻译中 · \(viewModel.popupStyleLabel)"
         case (.popup, .done):
             return "已显示对照译文 · 可复制"
         }
@@ -184,26 +184,17 @@ struct QuickTranslateTabView: View {
     private var hotkeysCard: some View {
         Option1Card(header: "全局快捷键", trailingText: "点击胶囊录键，按 Esc 取消") {
             Option1SettingRow(
-                title: "口语模式",
-                subtitle: "固定走「口语化」提示词，适合微信、Slack 与日常沟通"
+                title: "原地翻译",
+                subtitle: "默认 \(HotkeyBinding.defaultInPlace.displayString)。输入框直接替换原文，只读选区可自动弹出浮卡"
             ) {
-                shortcutRecorder(for: .colloquial, defaultBinding: .defaultColloquial)
+                shortcutRecorder(for: .inPlace, defaultBinding: .defaultInPlace)
             }
 
             Option1RowDivider()
 
             Option1SettingRow(
-                title: "Persona 模式",
-                subtitle: "按「提示词」页当前选中的专业语域或自定义风格输出"
-            ) {
-                shortcutRecorder(for: .persona, defaultBinding: .defaultPersona)
-            }
-
-            Option1RowDivider()
-
-            Option1SettingRow(
-                title: "浮窗对照模式",
-                subtitle: "默认 \(HotkeyBinding.defaultPopup.displayString)。有选区翻选区，无选区翻整框。使用当前 Persona 风格，译文仅在浮窗查看和复制，原文保留。"
+                title: "浮窗对照",
+                subtitle: "默认 \(HotkeyBinding.defaultPopup.displayString)。有选区翻选区，无选区翻整框，仅在浮窗查看和复制，原文保留"
             ) {
                 shortcutRecorder(for: .popup, defaultBinding: .defaultPopup)
             }
@@ -243,20 +234,19 @@ struct QuickTranslateTabView: View {
 
     private var strategyCard: some View {
         Option1Card(header: "翻译策略") {
-            Option1SettingRow(
-                title: "Persona 模式当前语域",
-                subtitle: "按 \(viewModel.config.hotkeys.persona.displayString) 原地翻译或 \(viewModel.config.hotkeys.popup.displayString) 浮窗对照时生效，与「提示词」页同步"
-            ) {
-                Picker("", selection: personaBinding) {
-                    ForEach(PersonaPreset.allCases) { preset in
-                        Text(preset.displayName).tag(ActivePersonaSelection.preset(preset))
-                    }
-                    Text("自定义").tag(ActivePersonaSelection.custom)
-                }
-                .labelsHidden()
-                .frame(width: 148)
-                .accessibilityLabel("Persona 模式当前语域")
-            }
+            styleRow(
+                title: "原地翻译风格",
+                subtitle: "按 \(hotkeys.inPlace.displayString) 翻译时生效（默认口语化）",
+                selection: Binding(get: { viewModel.config.persona.inPlaceSelection }, set: viewModel.selectInPlaceStyle)
+            )
+
+            Option1RowDivider()
+
+            styleRow(
+                title: "浮窗对照风格",
+                subtitle: "按 \(hotkeys.popup.displayString) 浮窗对照时生效（默认书面）",
+                selection: Binding(get: { viewModel.config.persona.popupSelection }, set: viewModel.selectPopupStyle)
+            )
 
             Option1RowDivider()
 
@@ -281,7 +271,7 @@ struct QuickTranslateTabView: View {
 
             Option1SettingRow(
                 title: "只读区域自动弹出译文浮卡",
-                subtitle: "在网页、PDF 等只读区域选中文字，按 \(viewModel.config.hotkeys.colloquial.displayString) 或 \(viewModel.config.hotkeys.persona.displayString) 自动弹出浮卡查看与复制"
+                subtitle: "在网页、PDF 等只读区域选中文字，按 \(hotkeys.inPlace.displayString) 自动弹出浮卡查看与复制；\(hotkeys.popup.displayString) 始终弹出浮窗对照"
             ) {
                 Toggle("", isOn: Binding(
                     get: { viewModel.config.translation.showCardOnReadOnly },
@@ -308,17 +298,16 @@ struct QuickTranslateTabView: View {
         }
     }
 
-    private var personaBinding: Binding<ActivePersonaSelection> {
-        Binding(
-            get: { viewModel.config.persona.selection },
-            set: { newValue in
-                switch newValue {
-                case .preset(let preset):
-                    viewModel.selectPreset(preset)
-                case .custom:
-                    viewModel.selectCustomPersona()
+    private func styleRow(title: String, subtitle: String, selection: Binding<ActivePersonaSelection>) -> some View {
+        Option1SettingRow(title: title, subtitle: subtitle) {
+            Picker(title, selection: selection) {
+                ForEach(ActivePersonaSelection.styles, id: \.self) { style in
+                    Text(style.styleLabel).tag(style)
                 }
             }
-        )
+            .labelsHidden()
+            .frame(width: 148)
+            .accessibilityLabel(title)
+        }
     }
 }

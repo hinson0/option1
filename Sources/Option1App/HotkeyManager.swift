@@ -3,14 +3,12 @@ import Foundation
 import Option1Core
 
 enum HotkeySlot: UInt32, CaseIterable, Sendable {
-    case colloquial = 1
-    case persona = 2
-    case popup = 3
+    case inPlace = 1
+    case popup = 2
 
     var bindingKeyPath: WritableKeyPath<HotkeyConfig, HotkeyBinding> {
         switch self {
-        case .colloquial: \.colloquial
-        case .persona: \.persona
+        case .inPlace: \.inPlace
         case .popup: \.popup
         }
     }

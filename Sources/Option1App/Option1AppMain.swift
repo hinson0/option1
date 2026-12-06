@@ -146,26 +146,16 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
 
         let hotkeys = viewModel.config.hotkeys
-        let personaHeader = NSMenuItem(
-            title: "Persona 风格（\(hotkeys.persona.displayString) 原地 / \(hotkeys.popup.displayString) 浮窗）",
-            action: nil,
-            keyEquivalent: ""
-        )
-        personaHeader.isEnabled = false
-        menu.addItem(personaHeader)
-
-        for preset in PersonaPreset.allCases {
-            let item = NSMenuItem(title: preset.displayName, action: #selector(selectPresetFromMenu(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = preset.rawValue
-            item.state = (viewModel.config.persona.selection == .preset(preset)) ? .on : .off
-            menu.addItem(item)
-        }
-
-        let customItem = NSMenuItem(title: "自定义", action: #selector(selectCustomFromMenu), keyEquivalent: "")
-        customItem.target = self
-        customItem.state = (viewModel.config.persona.selection == .custom) ? .on : .off
-        menu.addItem(customItem)
+        menu.addItem(styleMenuItem(
+            title: "原地翻译风格（\(hotkeys.inPlace.displayString) · \(viewModel.inPlaceStyleLabel)）",
+            selection: viewModel.config.persona.inPlaceSelection,
+            action: #selector(selectInPlaceStyleFromMenu(_:))
+        ))
+        menu.addItem(styleMenuItem(
+            title: "浮窗对照风格（\(hotkeys.popup.displayString) · \(viewModel.popupStyleLabel)）",
+            selection: viewModel.config.persona.popupSelection,
+            action: #selector(selectPopupStyleFromMenu(_:))
+        ))
 
         menu.addItem(.separator())
 
@@ -196,15 +186,27 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowController.showAndActivate(tab: .general)
     }
 
-    @objc private func selectPresetFromMenu(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? String,
-           let preset = PersonaPreset(rawValue: raw) {
-            viewModel.selectPreset(preset)
+    private func styleMenuItem(title: String, selection: ActivePersonaSelection, action: Selector) -> NSMenuItem {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: title)
+        for style in ActivePersonaSelection.styles {
+            let item = submenu.addItem(withTitle: style.styleLabel, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = style
+            item.state = style == selection ? .on : .off
         }
+        parent.submenu = submenu
+        return parent
     }
 
-    @objc private func selectCustomFromMenu() {
-        viewModel.selectCustomPersona()
+    @objc private func selectInPlaceStyleFromMenu(_ sender: NSMenuItem) {
+        guard let style = sender.representedObject as? ActivePersonaSelection else { return }
+        viewModel.selectInPlaceStyle(style)
+    }
+
+    @objc private func selectPopupStyleFromMenu(_ sender: NSMenuItem) {
+        guard let style = sender.representedObject as? ActivePersonaSelection else { return }
+        viewModel.selectPopupStyle(style)
     }
 
     @objc private func quitAction() {
@@ -214,12 +216,10 @@ final class Option1AppDelegate: NSObject, NSApplicationDelegate {
     private func handleHotkeyTrigger(_ slot: HotkeySlot) {
         let latest = viewModel.config
         let (mode, presentation): (TranslationMode, TranslationPresentation) = switch slot {
-        case .colloquial:
-            (latest.persona.resolvedColloquialMode, .auto)
-        case .persona:
-            (latest.persona.resolvedMode, .auto)
+        case .inPlace:
+            (latest.persona.resolvedInPlaceMode, .auto)
         case .popup:
-            (latest.persona.resolvedMode, .resultCard)
+            (latest.persona.resolvedPopupMode, .resultCard)
         }
 
         if resultPanel.isVisible {

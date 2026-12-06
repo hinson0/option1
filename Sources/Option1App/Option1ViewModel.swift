@@ -61,6 +61,17 @@ enum ModelProviderPreset: String, CaseIterable, Identifiable {
     }
 }
 
+extension ActivePersonaSelection {
+    static let styles = PersonaPreset.allCases.map(Self.preset) + [.custom]
+
+    var styleLabel: String {
+        switch self {
+        case .preset(let preset): preset.displayName
+        case .custom: "自定义"
+        }
+    }
+}
+
 @MainActor
 final class Option1ViewModel: ObservableObject {
     enum ConnectionStatus: Equatable {
@@ -89,6 +100,7 @@ final class Option1ViewModel: ObservableObject {
     @Published var previewDemoPhase: PreviewDemoPhase = .ready
     @Published var revealAPIKey: Bool = false
     @Published var config: AppConfig
+    @Published var editingSelection: ActivePersonaSelection
     @Published var accessibilityTrusted: Bool = false
     @Published var launchAtLogin: Bool = false
     @Published var recordingSlot: HotkeySlot?
@@ -129,7 +141,9 @@ final class Option1ViewModel: ObservableObject {
         self.launchAtLoginManager = launchAtLoginManager
         self.translationClient = translationClient
         self.onQuit = onQuit
-        self.config = configStore.load()
+        let config = configStore.load()
+        self.config = config
+        self.editingSelection = config.persona.inPlaceSelection
         refreshSystemState()
 
         let monitor = AccessibilityPermissionMonitor(
@@ -171,12 +185,12 @@ final class Option1ViewModel: ObservableObject {
         return trimmed.isEmpty ? APIConfig.defaultModel : trimmed
     }
 
-    var activePersonaLabel: String {
-        switch config.persona.selection {
-        case .preset(let preset): preset.displayName
-        case .custom: "自定义"
-        }
-    }
+    var inPlaceStyleLabel: String { config.persona.inPlaceSelection.styleLabel }
+    var popupStyleLabel: String { config.persona.popupSelection.styleLabel }
+    var editingStyleLabel: String { editingSelection.styleLabel }
+
+    var editingPromptText: String { config.persona.editorText(for: editingSelection) }
+    var canResetEditingPrompt: Bool { config.persona.canResetPrompt(for: editingSelection) }
 
     var currentVersionDisplay: String {
         appUpdater.currentVersionDisplay
@@ -273,23 +287,27 @@ final class Option1ViewModel: ObservableObject {
         accessibilityMonitor?.stop()
     }
 
-    func selectPreset(_ preset: PersonaPreset) {
-        config.persona.selection = .preset(preset)
+    func selectInPlaceStyle(_ selection: ActivePersonaSelection) {
+        config.persona.inPlaceSelection = selection
         persistConfig()
     }
 
-    func selectCustomPersona() {
-        config.persona.selection = .custom
+    func selectPopupStyle(_ selection: ActivePersonaSelection) {
+        config.persona.popupSelection = selection
         persistConfig()
     }
 
-    func updateActivePromptText(_ text: String) {
-        config.persona.activeEditorText = text
+    func selectEditingStyle(_ selection: ActivePersonaSelection) {
+        editingSelection = selection
+    }
+
+    func updateEditingPromptText(_ text: String) {
+        config.persona.setEditorText(text, for: editingSelection)
         persistConfig()
     }
 
-    func resetActivePrompt() {
-        config.persona.resetActivePrompt()
+    func resetEditingPrompt() {
+        config.persona.resetPrompt(for: editingSelection)
         persistConfig()
     }
 
@@ -486,18 +504,7 @@ final class Option1ViewModel: ObservableObject {
     }
 
     func mode(for selection: ActivePersonaSelection) -> TranslationMode {
-        switch selection {
-        case .preset(.colloquial):
-            return config.persona.resolvedColloquialMode
-        case .preset(let preset):
-            return .persona(label: preset.displayName, instruction: config.persona.prompt(for: preset))
-        case .custom:
-            let trimmed = config.persona.customText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty {
-                return config.persona.resolvedColloquialMode
-            }
-            return .persona(label: "自定义", instruction: trimmed)
-        }
+        config.persona.resolvedMode(for: selection)
     }
 
     func triggerPreviewDemo(scene: PreviewDemoScene) {

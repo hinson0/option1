@@ -4,6 +4,8 @@ import Option1Core
 struct PromptsTabView: View {
     @ObservedObject var viewModel: Option1ViewModel
 
+    private var hotkeys: HotkeyConfig { viewModel.config.hotkeys }
+
     private let columns = [
         GridItem(.flexible(), spacing: 8),
         GridItem(.flexible(), spacing: 8),
@@ -13,34 +15,21 @@ struct PromptsTabView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Option1Card(
-                header: "Persona 角色预设",
-                trailingText: "当前风格同时用于 \(viewModel.config.hotkeys.persona.displayString) 原地翻译和 \(viewModel.config.hotkeys.popup.displayString) 浮窗对照"
+                header: "翻译风格预设",
+                trailingText: "点选卡片编辑对应提示词；可在「快捷翻译」页为 \(hotkeys.inPlace.displayString) / \(hotkeys.popup.displayString) 分别指定风格"
             ) {
                 LazyVGrid(columns: columns, spacing: 8) {
                     ForEach(PersonaPreset.allCases) { preset in
-                        let selected = viewModel.config.persona.selection == .preset(preset)
-                        personaCell(
-                            title: preset.displayName,
-                            hint: hint(for: preset),
-                            isSelected: selected
-                        ) {
-                            viewModel.selectPreset(preset)
-                        }
+                        styleCell(.preset(preset), hint: hint(for: preset))
                     }
-                    personaCell(
-                        title: "自定义",
-                        hint: "自由定制人设与语气",
-                        isSelected: viewModel.config.persona.selection == .custom
-                    ) {
-                        viewModel.selectCustomPersona()
-                    }
+                    styleCell(.custom, hint: "自由定制表达风格与语气")
                 }
                 .padding(16)
             }
 
             Option1Card {
                 HStack {
-                    Text("\(viewModel.activePersonaLabel) · 提示词")
+                    Text("\(viewModel.editingStyleLabel) · 提示词")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Option1Theme.textPrimary)
 
@@ -51,9 +40,9 @@ struct PromptsTabView: View {
                             .font(.system(size: 12))
                             .foregroundStyle(Option1Theme.statusGreen)
 
-                        if viewModel.config.persona.canResetActivePrompt {
-                            Button(viewModel.config.persona.selection == .custom ? "清空" : "恢复默认") {
-                                viewModel.resetActivePrompt()
+                        if viewModel.canResetEditingPrompt {
+                            Button(viewModel.editingSelection == .custom ? "清空" : "恢复默认") {
+                                viewModel.resetEditingPrompt()
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .medium))
@@ -70,8 +59,8 @@ struct PromptsTabView: View {
                 ZStack(alignment: .topLeading) {
                     TextEditor(
                         text: Binding(
-                            get: { viewModel.config.persona.activeEditorText },
-                            set: { viewModel.updateActivePromptText($0) }
+                            get: { viewModel.editingPromptText },
+                            set: viewModel.updateEditingPromptText
                         )
                     )
                     .font(.system(size: 13))
@@ -81,7 +70,7 @@ struct PromptsTabView: View {
                     .padding(.vertical, 10)
                     .frame(minHeight: 185)
 
-                    if viewModel.config.persona.activeEditorText.isEmpty {
+                    if viewModel.editingPromptText.isEmpty {
                         Text("输入角色、语气与表达要求，支持多行详细描述…\n例如：像硅谷资深工程师写英文 PR 评论，简洁直接，不绕弯子")
                             .font(.system(size: 13))
                             .foregroundStyle(Option1Theme.textTertiary)
@@ -95,11 +84,11 @@ struct PromptsTabView: View {
                 Option1RowDivider()
 
                 HStack {
-                    Text("系统仅返回译文，保留代码标识符与 URL。\(viewModel.config.hotkeys.colloquial.displayString) 固定使用「口语化」提示词，\(personaShortcuts) 使用当前风格。")
+                    Text("系统仅返回译文，保留代码标识符与 URL，并自动忽略无意义的口水词与明显错别字。")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Option1Theme.textSecondary)
                     Spacer()
-                    Text("\(viewModel.config.persona.activeEditorText.count) 字")
+                    Text("\(viewModel.editingPromptText.count) 字")
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(Option1Theme.textTertiary)
                 }
@@ -109,25 +98,27 @@ struct PromptsTabView: View {
         }
     }
 
-    private var personaShortcuts: String {
-        "\(viewModel.config.hotkeys.persona.displayString) / \(viewModel.config.hotkeys.popup.displayString)"
+    private func shortcutBadge(for style: ActivePersonaSelection) -> String {
+        var keys: [String] = []
+        if viewModel.config.persona.inPlaceSelection == style { keys.append(hotkeys.inPlace.displayString) }
+        if viewModel.config.persona.popupSelection == style { keys.append(hotkeys.popup.displayString) }
+        return keys.joined(separator: " · ")
     }
 
-    private func personaCell(
-        title: String,
-        hint: String,
-        isSelected: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
+    private func styleCell(_ style: ActivePersonaSelection, hint: String) -> some View {
+        let isSelected = viewModel.editingSelection == style
+        let badge = shortcutBadge(for: style)
+        return Button {
+            viewModel.selectEditingStyle(style)
+        } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(title)
+                    Text(style.styleLabel)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Option1Theme.textPrimary)
                     Spacer()
-                    if isSelected {
-                        Text("\(personaShortcuts) 生效")
+                    if !badge.isEmpty {
+                        Text(badge)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Option1Theme.accentText)
                             .multilineTextAlignment(.trailing)
@@ -151,6 +142,7 @@ struct PromptsTabView: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func hint(for preset: PersonaPreset) -> String {

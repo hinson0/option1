@@ -104,7 +104,7 @@ final class TranslationResultPanel: ResultCardPresenting {
 
         let rootView = TranslationResultCardView(
             state: state,
-            onSelectPersona: { [weak self] selection in
+            onSelectStyle: { [weak self] selection in
                 self?.triggerRetranslate(selection: selection)
             },
             onCopy: { [weak self] in
@@ -409,7 +409,7 @@ final class TranslationResultPanel: ResultCardPresenting {
 
 private struct TranslationResultCardView: View {
     @ObservedObject var state: TranslationResultCardState
-    let onSelectPersona: (ActivePersonaSelection) -> Void
+    let onSelectStyle: (ActivePersonaSelection) -> Void
     let onCopy: () -> Void
     let onClose: () -> Void
 
@@ -428,16 +428,16 @@ private struct TranslationResultCardView: View {
                 Menu {
                     ForEach(PersonaPreset.allCases) { preset in
                         Button(preset.displayName) {
-                            onSelectPersona(.preset(preset))
+                            onSelectStyle(.preset(preset))
                         }
                     }
                     Divider()
                     Button("自定义") {
-                        onSelectPersona(.custom)
+                        onSelectStyle(.custom)
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(activeLabel)
+                        Text(state.selectedSelection.styleLabel)
                             .font(.system(size: 11.5, weight: .medium))
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 9, weight: .semibold))
@@ -450,6 +450,8 @@ private struct TranslationResultCardView: View {
                             .fill(Option1Theme.controlBackground)
                     )
                 }
+                .accessibilityLabel("翻译风格")
+                .accessibilityValue(state.selectedSelection.styleLabel)
                 .menuStyle(.borderlessButton)
                 .fixedSize()
 
@@ -479,7 +481,7 @@ private struct TranslationResultCardView: View {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("正在按「\(activeLabel)」重新翻译…")
+                        Text("正在按「\(state.selectedSelection.styleLabel)」重新翻译…")
                             .font(.system(size: 13))
                             .foregroundStyle(Option1Theme.textSecondary)
                     }
@@ -548,14 +550,5 @@ private struct TranslationResultCardView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(Option1Theme.borderStrong, lineWidth: 1)
         )
-    }
-
-    private var activeLabel: String {
-        switch state.selectedSelection {
-        case .preset(let preset):
-            return preset.displayName
-        case .custom:
-            return "自定义"
-        }
     }
 }
