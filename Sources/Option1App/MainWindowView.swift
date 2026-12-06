@@ -54,7 +54,7 @@ struct MainWindowView: View {
             Button {
                 viewModel.selectTab(viewModel.accessibilityTrusted ? .model : .general)
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 0) {
                     ZStack {
                         Circle()
                             .fill(statusHealthy ? Option1Theme.statusGreenSoft : Option1Theme.statusAmberSoft)
@@ -64,22 +64,38 @@ struct MainWindowView: View {
                     }
                     .frame(width: 30, height: 30)
 
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(statusAnchorTitle)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(Option1Theme.textPrimary)
-                            .lineLimit(1)
-                        Text("\(viewModel.targetLanguageLabel) · \(viewModel.effectiveModelName)")
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(statusAnchorTitle)
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(Option1Theme.textPrimary)
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                            if statusHealthy {
+                                Text("·")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Option1Theme.textTertiary)
+                                    .fixedSize()
+                                Text(viewModel.targetLanguageLabel)
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Option1Theme.textSecondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
+                        }
+                        Text(viewModel.effectiveModelName)
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(Option1Theme.textSecondary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-
-                    Spacer(minLength: 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 10)
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Option1Theme.textTertiary)
+                        .padding(.leading, 6)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 7)
