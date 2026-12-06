@@ -59,17 +59,12 @@ public sealed record HotkeyBinding(
     /// <summary>
     /// Ctrl+1 (VK_1 = 0x31)
     /// </summary>
-    public static HotkeyBinding DefaultColloquial { get; } = new(0x31, HotkeyModifiers.Control);
+    public static HotkeyBinding DefaultInPlace { get; } = new(0x31, HotkeyModifiers.Control);
 
     /// <summary>
     /// Ctrl+2 (VK_2 = 0x32)
     /// </summary>
-    public static HotkeyBinding DefaultPersona { get; } = new(0x32, HotkeyModifiers.Control);
-
-    /// <summary>
-    /// Ctrl+3 (VK_3 = 0x33)
-    /// </summary>
-    public static HotkeyBinding DefaultPopup { get; } = new(0x33, HotkeyModifiers.Control);
+    public static HotkeyBinding DefaultPopup { get; } = new(0x32, HotkeyModifiers.Control);
 
     private static readonly HashSet<uint> ModifierVirtualKeys =
     [
@@ -183,17 +178,11 @@ public sealed record HotkeyBinding(
 }
 
 public sealed record HotkeyConfig(
-    [property: JsonPropertyName("colloquial")] HotkeyBinding Colloquial,
-    [property: JsonPropertyName("persona")] HotkeyBinding Persona,
+    [property: JsonPropertyName("inPlace")] HotkeyBinding InPlace,
     [property: JsonPropertyName("popup")] HotkeyBinding Popup)
 {
     public HotkeyConfig()
-        : this(HotkeyBinding.DefaultColloquial, HotkeyBinding.DefaultPersona)
-    {
-    }
-
-    public HotkeyConfig(HotkeyBinding Colloquial, HotkeyBinding Persona)
-        : this(Colloquial, Persona, HotkeyBinding.DefaultPopup)
+        : this(HotkeyBinding.DefaultInPlace, HotkeyBinding.DefaultPopup)
     {
     }
 

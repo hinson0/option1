@@ -30,4 +30,20 @@ public sealed class PromptBuilderTests
         Assert.Contains("Precise software engineering English.", messages[0].Content);
         Assert.Equal("Rate limiter", messages[1].Content);
     }
+
+    [Theory]
+    [InlineData(TranslationDirection.ToEnglish)]
+    [InlineData(TranslationDirection.Auto)]
+    public void BothDirectionsIncludeTheSameCleanupRuleAndStyleHeading(TranslationDirection direction)
+    {
+        const string expectedRule = """4. Silently infer and correct obvious typos, homophone mistakes, or speech-to-text errors from context. Omit meaningless filler words and verbal disfluencies (e.g. "嗯", "呃", "那个", "就是说", "uh", "um"), while preserving genuine tone and emotional nuance.""";
+        var messages = PromptBuilder.BuildMessages("嗯, um", new TranslationMode.Persona("书面", "formal style"), direction);
+        var lines = messages[0].Content.Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
+
+        Assert.Equal("Target style:", lines[1]);
+        Assert.Equal("formal style", lines[2]);
+        Assert.Equal(expectedRule, lines[^1]);
+        Assert.DoesNotContain("persona", messages[0].Content, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("嗯, um", messages[1].Content);
+    }
 }

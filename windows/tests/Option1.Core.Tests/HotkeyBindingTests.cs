@@ -7,17 +7,13 @@ namespace Option1.Core.Tests;
 public sealed class HotkeyBindingTests
 {
     [Fact]
-    public void DefaultBindingsAreCtrl1Ctrl2AndCtrl3WithNoRepeatFlag()
+    public void DefaultBindingsAreCtrl1AndCtrl2WithNoRepeatFlag()
     {
-        Assert.Equal("Ctrl + 1", HotkeyBinding.DefaultColloquial.DisplayString);
-        Assert.Equal("Ctrl+1", HotkeyBinding.DefaultColloquial.CompactDisplayString);
-        Assert.Equal("Ctrl + 2", HotkeyBinding.DefaultPersona.DisplayString);
-        Assert.Equal("Ctrl+2", HotkeyBinding.DefaultPersona.CompactDisplayString);
-        Assert.Equal(0x33u, HotkeyBinding.DefaultPopup.VirtualKeyCode);
-        Assert.Equal(HotkeyModifiers.Control, HotkeyBinding.DefaultPopup.Modifiers);
-        Assert.Equal("Ctrl+3", HotkeyBinding.DefaultPopup.CompactDisplayString);
-
-        Assert.Equal(0x0002u | 0x4000u, HotkeyBinding.DefaultColloquial.Modifiers.Win32FlagsWithNoRepeat());
+        Assert.Equal("Ctrl + 1", HotkeyBinding.DefaultInPlace.DisplayString);
+        Assert.Equal("Ctrl+1", HotkeyBinding.DefaultInPlace.CompactDisplayString);
+        Assert.Equal("Ctrl + 2", HotkeyBinding.DefaultPopup.DisplayString);
+        Assert.Equal("Ctrl+2", HotkeyBinding.DefaultPopup.CompactDisplayString);
+        Assert.Equal(0x0002u | 0x4000u, HotkeyBinding.DefaultInPlace.Modifiers.Win32FlagsWithNoRepeat());
     }
 
     [Fact]
@@ -30,22 +26,22 @@ public sealed class HotkeyBindingTests
         Assert.Equal(HotkeyValidationError.ModifierOnlyKey, modifierOnly.Validate());
 
         var duplicate = new HotkeyBinding(0x31, HotkeyModifiers.Control);
-        Assert.Equal(HotkeyValidationError.DuplicateSlot, duplicate.Validate(HotkeyBinding.DefaultColloquial));
+        Assert.Equal(HotkeyValidationError.DuplicateSlot, duplicate.Validate(HotkeyBinding.DefaultInPlace));
 
         var validAlt = new HotkeyBinding(0x31, HotkeyModifiers.Alt);
-        Assert.Null(validAlt.Validate(HotkeyBinding.DefaultColloquial));
+        Assert.Null(validAlt.Validate(HotkeyBinding.DefaultInPlace));
         Assert.Null(validAlt.Validate(null));
         Assert.Equal("Alt + 1", validAlt.DisplayString);
     }
 
     [Fact]
-    public void ValidationChecksBothOtherSlotsAfterValidatingTheBinding()
+    public void ValidationChecksOtherBindingsAfterValidatingTheBinding()
     {
-        HotkeyBinding[] otherSlots = [HotkeyBinding.DefaultColloquial, HotkeyBinding.DefaultPersona];
+        HotkeyBinding[] otherSlots = [HotkeyBinding.DefaultInPlace, HotkeyBinding.DefaultPopup];
         Assert.Equal(HotkeyValidationError.DuplicateSlot, new HotkeyBinding(0x31, HotkeyModifiers.Control).Validate(otherSlots));
         Assert.Equal(HotkeyValidationError.DuplicateSlot, new HotkeyBinding(0x32, HotkeyModifiers.Control).Validate(otherSlots));
         Assert.Equal("快捷键与其他槽位重复", HotkeyValidationError.DuplicateSlot.Message());
-        Assert.Null(HotkeyBinding.DefaultPopup.Validate(otherSlots));
+        Assert.Null(new HotkeyBinding(0x41, HotkeyModifiers.Alt).Validate(otherSlots));
 
         var noModifier = new HotkeyBinding(0x31, HotkeyModifiers.None);
         Assert.Equal(HotkeyValidationError.MissingModifier, noModifier.Validate([noModifier]));
@@ -55,22 +51,17 @@ public sealed class HotkeyBindingTests
     }
 
     [Fact]
-    public void HotkeyConfigRoundTripsAndResetsAllThreeSlots()
+    public void HotkeyConfigRoundTripsAndResetsBothSlots()
     {
-        var colloquial = new HotkeyBinding(0x41, HotkeyModifiers.Alt);
-        var persona = new HotkeyBinding(0x42, HotkeyModifiers.Shift);
-        var popup = new HotkeyBinding(0x43, HotkeyModifiers.Win);
-        var config = new HotkeyConfig(colloquial, persona, popup);
+        var config = new HotkeyConfig(
+            new HotkeyBinding(0x41, HotkeyModifiers.Alt),
+            new HotkeyBinding(0x42, HotkeyModifiers.Shift));
 
-        var decoded = Assert.IsType<HotkeyConfig>(JsonSerializer.Deserialize<HotkeyConfig>(JsonSerializer.Serialize(config)));
+        var json = JsonSerializer.SerializeToElement(config);
+        Assert.Equal(["inPlace", "popup"], json.EnumerateObject().Select(property => property.Name).Order());
+        var decoded = Assert.IsType<HotkeyConfig>(json.Deserialize<HotkeyConfig>());
         Assert.Equal(config, decoded);
-
-        var defaults = new HotkeyConfig();
-        Assert.Equal(HotkeyBinding.DefaultColloquial, defaults.Colloquial);
-        Assert.Equal(HotkeyBinding.DefaultPersona, defaults.Persona);
-        Assert.Equal(HotkeyBinding.DefaultPopup, defaults.Popup);
-        Assert.Equal(defaults, decoded.ResetToDefaults());
-        Assert.Equal(config with { Popup = HotkeyBinding.DefaultPopup }, new HotkeyConfig(colloquial, persona));
+        Assert.Equal(new HotkeyConfig(HotkeyBinding.DefaultInPlace, HotkeyBinding.DefaultPopup), decoded.ResetToDefaults());
     }
 
     [Fact]

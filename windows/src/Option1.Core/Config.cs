@@ -78,27 +78,28 @@ internal sealed class ActivePersonaSelectionJsonConverter : JsonConverter<Active
 {
     public override ActivePersonaSelection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.StartObject)
-        {
-            reader.Skip();
-            return new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience);
-        }
-
         using var doc = JsonDocument.ParseValue(ref reader);
         var root = doc.RootElement;
-        if (root.TryGetProperty("custom", out _))
+        if (root.ValueKind != JsonValueKind.Object)
         {
-            return ActivePersonaSelection.Custom.Instance;
+            throw new JsonException("Expected a style selection object.");
         }
-        if (root.TryGetProperty("preset", out var presetElem) &&
-            presetElem.ValueKind == JsonValueKind.Object &&
-            presetElem.TryGetProperty("_0", out var rawElem) &&
-            rawElem.ValueKind == JsonValueKind.String)
+        if (root.TryGetProperty("custom", out var custom))
         {
-            var preset = PersonaPresetExtensions.FromRawValue(rawElem.GetString()) ?? PersonaPreset.ComputerScience;
-            return new ActivePersonaSelection.Preset(preset);
+            return custom.ValueKind == JsonValueKind.Object
+                ? ActivePersonaSelection.Custom.Instance
+                : throw new JsonException("Expected a custom style object.");
         }
-        return new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience);
+        if (!root.TryGetProperty("preset", out var preset))
+        {
+            return new ActivePersonaSelection.Preset(PersonaPreset.Formal);
+        }
+        if (preset.ValueKind != JsonValueKind.Object ||
+            !preset.TryGetProperty("_0", out var raw) || raw.ValueKind != JsonValueKind.String)
+        {
+            throw new JsonException("Expected a preset style name.");
+        }
+        return new ActivePersonaSelection.Preset(PersonaPresetExtensions.FromRawValue(raw.GetString()) ?? PersonaPreset.Formal);
     }
 
     public override void Write(Utf8JsonWriter writer, ActivePersonaSelection value, JsonSerializerOptions options)
@@ -123,12 +124,14 @@ internal sealed class ActivePersonaSelectionJsonConverter : JsonConverter<Active
 }
 
 public sealed record PersonaConfig(
-    [property: JsonPropertyName("selection")] ActivePersonaSelection Selection,
+    [property: JsonPropertyName("inPlaceSelection")] ActivePersonaSelection InPlaceSelection,
+    [property: JsonPropertyName("popupSelection")] ActivePersonaSelection PopupSelection,
     [property: JsonPropertyName("customText")] string CustomText,
     [property: JsonPropertyName("presetPrompts")] IReadOnlyDictionary<string, string> PresetPrompts)
 {
     public PersonaConfig()
-        : this(new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience), "", new Dictionary<string, string>())
+        : this(new ActivePersonaSelection.Preset(PersonaPreset.Colloquial),
+            new ActivePersonaSelection.Preset(PersonaPreset.Formal), "", new Dictionary<string, string>())
     {
     }
 
@@ -179,30 +182,28 @@ public sealed record PersonaConfig(
         return overrideText != preset.DefaultInstruction();
     }
 
-    [JsonIgnore]
-    public string ActiveEditorText => Selection switch
+    public string EditorTextFor(ActivePersonaSelection selection) => selection switch
     {
         ActivePersonaSelection.Preset p => PromptFor(p.Value),
         ActivePersonaSelection.Custom => CustomText ?? string.Empty,
         _ => string.Empty
     };
 
-    public PersonaConfig WithActiveEditorText(string newValue) => Selection switch
+    public PersonaConfig WithEditorText(string newValue, ActivePersonaSelection selection) => selection switch
     {
         ActivePersonaSelection.Preset p => WithPrompt(newValue, p.Value),
         ActivePersonaSelection.Custom => this with { CustomText = newValue },
         _ => this
     };
 
-    [JsonIgnore]
-    public bool CanResetActivePrompt => Selection switch
+    public bool CanResetPromptFor(ActivePersonaSelection selection) => selection switch
     {
         ActivePersonaSelection.Preset p => IsPromptCustomized(p.Value),
         ActivePersonaSelection.Custom => !string.IsNullOrEmpty(CustomText),
         _ => false
     };
 
-    public PersonaConfig WithResetActivePrompt() => Selection switch
+    public PersonaConfig WithResetPromptFor(ActivePersonaSelection selection) => selection switch
     {
         ActivePersonaSelection.Preset p => WithResetPrompt(p.Value),
         ActivePersonaSelection.Custom => this with { CustomText = "" },
@@ -214,7 +215,12 @@ public sealed record PersonaConfig(
         new TranslationMode.Colloquial(PromptFor(PersonaPreset.Colloquial));
 
     [JsonIgnore]
-    public TranslationMode ResolvedMode => Selection switch
+    public TranslationMode ResolvedInPlaceMode => ResolveMode(InPlaceSelection);
+
+    [JsonIgnore]
+    public TranslationMode ResolvedPopupMode => ResolveMode(PopupSelection);
+
+    public TranslationMode ResolveMode(ActivePersonaSelection selection) => selection switch
     {
         ActivePersonaSelection.Preset { Value: PersonaPreset.Colloquial } => ResolvedColloquialMode,
         ActivePersonaSelection.Preset p => new TranslationMode.Persona(p.Value.DisplayName(), PromptFor(p.Value)),
@@ -399,7 +405,7 @@ public sealed class ConfigStore
         try
         {
             var raw = File.ReadAllText(FilePath, Encoding.UTF8);
-            var doc = JsonDocument.Parse(raw);
+            using var doc = JsonDocument.Parse(raw);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
                 return AppConfig.Default;
@@ -434,17 +440,20 @@ public sealed class ConfigStore
             string.IsNullOrWhiteSpace(api.BaseUrl) ? ApiConfig.DefaultBaseUrl : api.BaseUrl,
             string.IsNullOrWhiteSpace(api.Model) ? ApiConfig.DefaultModel : api.Model);
 
-        var rawPersona = TryDeserialize(root, "persona", PersonaConfig.Default);
+        var rawPersona = TryDeserialize(root, "persona", new RawPersonaConfig());
+        var hasSlotSelections = rawPersona.InPlaceSelection.ValueKind != JsonValueKind.Undefined ||
+            rawPersona.PopupSelection.ValueKind != JsonValueKind.Undefined;
         var persona = new PersonaConfig(
-            rawPersona.Selection ?? PersonaConfig.Default.Selection,
-            rawPersona.CustomText ?? "",
-            rawPersona.PresetPrompts ?? new Dictionary<string, string>());
+            TryDeserialize(rawPersona.InPlaceSelection, PersonaConfig.Default.InPlaceSelection),
+            TryDeserialize(hasSlotSelections ? rawPersona.PopupSelection : rawPersona.Selection, PersonaConfig.Default.PopupSelection),
+            rawPersona.CustomText.ValueKind == JsonValueKind.String ? rawPersona.CustomText.GetString()! : "",
+            TryDeserialize(rawPersona.PresetPrompts, PersonaConfig.Default.PresetPrompts));
 
         var rawHotkeys = TryDeserialize(root, "hotkeys", new RawHotkeyConfig());
+        var hasInPlace = rawHotkeys.InPlace.ValueKind != JsonValueKind.Undefined;
         var hotkeys = new HotkeyConfig(
-            DecodeHotkey(rawHotkeys.Colloquial, HotkeyBinding.DefaultColloquial),
-            DecodeHotkey(rawHotkeys.Persona, HotkeyBinding.DefaultPersona),
-            DecodeHotkey(rawHotkeys.Popup, HotkeyBinding.DefaultPopup));
+            DecodeHotkey(hasInPlace ? rawHotkeys.InPlace : rawHotkeys.Colloquial, HotkeyBinding.DefaultInPlace),
+            DecodeHotkey(hasInPlace ? rawHotkeys.Popup : rawHotkeys.Persona, HotkeyBinding.DefaultPopup));
 
         var translation = TryDeserialize(root, "translation", TranslationBehaviorConfig.Default);
         var ui = TryDeserialize(root, "ui", UiConfig.Default);
@@ -458,7 +467,15 @@ public sealed class ConfigStore
         return new AppConfig(api, persona, hotkeys, translation, ui, update);
     }
 
+    private sealed record RawPersonaConfig(
+        JsonElement InPlaceSelection = default,
+        JsonElement PopupSelection = default,
+        JsonElement Selection = default,
+        JsonElement CustomText = default,
+        JsonElement PresetPrompts = default);
+
     private sealed record RawHotkeyConfig(
+        JsonElement InPlace = default,
         JsonElement Colloquial = default,
         JsonElement Persona = default,
         JsonElement Popup = default);

@@ -289,12 +289,7 @@ public sealed class TranslationCoordinator
                 var trimmedModel = (config.Api.Model ?? string.Empty).Trim();
                 var hotkeyDisplay = presentation == TranslationPresentation.ResultCard
                     ? config.Hotkeys.Popup.CompactDisplayString
-                    : mode switch
-                    {
-                        TranslationMode.Colloquial => config.Hotkeys.Colloquial.CompactDisplayString,
-                        TranslationMode.Persona => config.Hotkeys.Persona.CompactDisplayString,
-                        _ => config.Hotkeys.Persona.CompactDisplayString
-                    };
+                    : config.Hotkeys.InPlace.CompactDisplayString;
                 var payload = new TranslationCardPayload(
                     captured.Text,
                     translated,

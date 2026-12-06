@@ -30,11 +30,12 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal("https://api.deepseek.com/v1", cfg.Api.BaseUrl);
         Assert.Equal("deepseek-chat", cfg.Api.Model);
         Assert.Equal("", cfg.Api.ApiKey);
-        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience), cfg.Persona.Selection);
-        Assert.Equal(0x31u, cfg.Hotkeys.Colloquial.VirtualKeyCode);
-        Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.Colloquial.Modifiers);
-        Assert.Equal(0x32u, cfg.Hotkeys.Persona.VirtualKeyCode);
-        Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.Persona.Modifiers);
+        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.Colloquial), cfg.Persona.InPlaceSelection);
+        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.Formal), cfg.Persona.PopupSelection);
+        Assert.Equal(0x31u, cfg.Hotkeys.InPlace.VirtualKeyCode);
+        Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.InPlace.Modifiers);
+        Assert.Equal(0x32u, cfg.Hotkeys.Popup.VirtualKeyCode);
+        Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.Popup.Modifiers);
         Assert.Equal(TranslationDirection.Auto, cfg.Translation.Direction);
         Assert.True(cfg.Translation.ShowCardOnReadOnly);
         Assert.Equal(AppAppearance.Dark, cfg.Ui.Appearance);
@@ -79,9 +80,11 @@ public sealed class ConfigTests : IDisposable
             Api = new ApiConfig("sk-test", "https://example.com/v1", "custom-model"),
             Persona = PersonaConfig.Default with
             {
-                Selection = ActivePersonaSelection.Custom.Instance,
+                InPlaceSelection = ActivePersonaSelection.Custom.Instance,
+                PopupSelection = new ActivePersonaSelection.Preset(PersonaPreset.Academic),
                 CustomText = "Translate like a release note"
             },
+            Hotkeys = new HotkeyConfig(new HotkeyBinding(0x41, HotkeyModifiers.Alt), new HotkeyBinding(0x42, HotkeyModifiers.Shift)),
             Translation = new TranslationBehaviorConfig(TranslationDirection.ToEnglish, false),
             Ui = new UiConfig(AppAppearance.Light, TrayClickAction.OpenMainWindow, HudPosition.NearCursor),
             Update = new UpdateConfig(false, checkedAt, attemptedAt)
@@ -90,25 +93,14 @@ public sealed class ConfigTests : IDisposable
         store.Save(custom);
         var loaded = store.Load();
         Assert.Equal(custom.Api, loaded.Api);
-        Assert.Equal(ActivePersonaSelection.Custom.Instance, loaded.Persona.Selection);
+        Assert.Equal(custom.Persona.InPlaceSelection, loaded.Persona.InPlaceSelection);
+        Assert.Equal(custom.Persona.PopupSelection, loaded.Persona.PopupSelection);
+        Assert.Equal(custom.Hotkeys, loaded.Hotkeys);
         Assert.Equal("Translate like a release note", loaded.Persona.CustomText);
         Assert.Equal(custom.Translation, loaded.Translation);
         Assert.Equal(custom.Ui, loaded.Ui);
         Assert.Equal(custom.Update, loaded.Update);
         Assert.Equal(attemptedAt, loaded.Update.LastAttemptUtc);
-
-        // Unknown legacy preset falls back to ComputerScience cleanly
-        File.WriteAllText(path, """
-            {
-              "persona": {
-                "selection": { "preset": { "_0": "legacyRemovedPreset" } }
-              }
-            }
-            """);
-        var migrated = store.Load();
-        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.ComputerScience), migrated.Persona.Selection);
-        Assert.Equal(HotkeyBinding.DefaultColloquial, migrated.Hotkeys.Colloquial);
-        Assert.True(migrated.Update.AutoCheckEnabled);
 
         // Corrupt JSON safely returns Default
         File.WriteAllText(path, "{not valid json");
@@ -142,74 +134,106 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(expected, new ConfigStore(path).Load().Ui.TrayClickAction);
     }
 
-    [Fact]
-    public void LoadPreservesCustomHotkeysFromLegacyTwoSlotConfig()
+    private AppConfig LoadJson(string json)
     {
         var path = Path.Combine(_tempDir, "config.json");
-        File.WriteAllText(path, """
-            {
-              "hotkeys": {
-                "colloquial": { "virtualKeyCode": 65, "modifiers": 1 },
-                "persona": { "virtualKeyCode": 66, "modifiers": 4 }
-              }
-            }
-            """);
-
-        var hotkeys = new ConfigStore(path).Load().Hotkeys;
-
-        Assert.Equal(new HotkeyBinding(0x41, HotkeyModifiers.Alt), hotkeys.Colloquial);
-        Assert.Equal(new HotkeyBinding(0x42, HotkeyModifiers.Shift), hotkeys.Persona);
-        Assert.Equal(HotkeyBinding.DefaultPopup, hotkeys.Popup);
+        File.WriteAllText(path, json);
+        return new ConfigStore(path).Load();
     }
 
     [Theory]
-    [InlineData("colloquial", """{ "virtualKeyCode": 65, "modifiers": 0 }""")]
-    [InlineData("persona", """{ "virtualKeyCode": 17, "modifiers": 2 }""")]
-    [InlineData("popup", """{ "virtualKeyCode": "bad", "modifiers": 2 }""")]
-    [InlineData("popup", "null")]
-    public void LoadOnlyDefaultsTheInvalidHotkeySlot(string invalidSlot, string invalidBinding)
+    [InlineData("""{ "colloquial": { "virtualKeyCode": 49, "modifiers": 2 }, "persona": { "virtualKeyCode": 50, "modifiers": 2 }, "popup": { "virtualKeyCode": 51, "modifiers": 2 } }""", "Ctrl+1", "Ctrl+2")]
+    [InlineData("""{ "colloquial": { "virtualKeyCode": 65, "modifiers": 1 }, "persona": { "virtualKeyCode": 66, "modifiers": 4 }, "popup": { "virtualKeyCode": 67, "modifiers": 8 } }""", "Alt+A", "Shift+B")]
+    [InlineData("""{ "colloquial": { "virtualKeyCode": 65, "modifiers": 1 }, "persona": { "virtualKeyCode": 66, "modifiers": 4 } }""", "Alt+A", "Shift+B")]
+    [InlineData("""{ "colloquial": { "virtualKeyCode": 65, "modifiers": 1 }, "persona": { "virtualKeyCode": 17, "modifiers": 2 }, "popup": { "virtualKeyCode": 51, "modifiers": 2 } }""", "Alt+A", "Ctrl+2")]
+    [InlineData("""{ "colloquial": null, "persona": { "virtualKeyCode": 66, "modifiers": 4 } }""", "Ctrl+1", "Shift+B")]
+    [InlineData("""{ "popup": { "virtualKeyCode": 51, "modifiers": 2 } }""", "Ctrl+1", "Ctrl+2")]
+    public void LegacyHotkeysMigrateOnlyTheFirstTwoBindings(string bindings, string inPlace, string popup)
     {
-        var path = Path.Combine(_tempDir, "config.json");
-        var colloquial = new HotkeyBinding(0x41, HotkeyModifiers.Alt);
-        var persona = new HotkeyBinding(0x42, HotkeyModifiers.Shift);
-        var popup = new HotkeyBinding(0x43, HotkeyModifiers.Win);
-        var bindings = new Dictionary<string, JsonElement>
-        {
-            ["colloquial"] = JsonSerializer.SerializeToElement(colloquial),
-            ["persona"] = JsonSerializer.SerializeToElement(persona),
-            ["popup"] = JsonSerializer.SerializeToElement(popup)
-        };
-        bindings[invalidSlot] = JsonSerializer.Deserialize<JsonElement>(invalidBinding);
-        File.WriteAllText(path, JsonSerializer.Serialize(new { hotkeys = bindings }));
+        var hotkeys = LoadJson($$"""{ "hotkeys": {{bindings}} }""").Hotkeys;
 
-        var hotkeys = new ConfigStore(path).Load().Hotkeys;
+        Assert.Equal(inPlace, hotkeys.InPlace.CompactDisplayString);
+        Assert.Equal(popup, hotkeys.Popup.CompactDisplayString);
+    }
 
-        Assert.Equal(invalidSlot == "colloquial" ? HotkeyBinding.DefaultColloquial : colloquial, hotkeys.Colloquial);
-        Assert.Equal(invalidSlot == "persona" ? HotkeyBinding.DefaultPersona : persona, hotkeys.Persona);
-        Assert.Equal(invalidSlot == "popup" ? HotkeyBinding.DefaultPopup : popup, hotkeys.Popup);
+    [Theory]
+    [InlineData("""{ "INPLACE": null, "colloquial": { "virtualKeyCode": 65, "modifiers": 1 }, "POPUP": { "virtualKeyCode": 66, "modifiers": 4 } }""", "Ctrl+1", "Shift+B")]
+    [InlineData("""{ "inPlace": { "virtualKeyCode": 65, "modifiers": 1 }, "popup": { "virtualKeyCode": "bad", "modifiers": 2 } }""", "Alt+A", "Ctrl+2")]
+    [InlineData("""{ "inPlace": { "virtualKeyCode": 65, "modifiers": 1 }, "persona": { "virtualKeyCode": 66, "modifiers": 4 } }""", "Alt+A", "Ctrl+2")]
+    public void NewHotkeysIgnoreLegacyBindingsAndDefaultEachSlotIndependently(string bindings, string inPlace, string popup)
+    {
+        var hotkeys = LoadJson($$"""{ "hotkeys": {{bindings}} }""").Hotkeys;
+
+        Assert.Equal(inPlace, hotkeys.InPlace.CompactDisplayString);
+        Assert.Equal(popup, hotkeys.Popup.CompactDisplayString);
     }
 
     [Fact]
-    public void PersonaConfigCustomizeResetAndResolveWorkCorrectly()
+    public void LegacyCustomStyleAndPresetOverridesSurviveMigrationAndSave()
     {
-        var persona = PersonaConfig.Default;
-        Assert.False(persona.CanResetActivePrompt);
-        Assert.Equal(PersonaPreset.ComputerScience.DefaultInstruction(), persona.ActiveEditorText);
+        var config = LoadJson("""
+            { "persona": {
+                "selection": { "custom": {} },
+                "customText": "  My style  ",
+                "presetPrompts": { "academic": "My academic style", "future": "Keep this too" }
+            } }
+            """);
+        var store = new ConfigStore(Path.Combine(_tempDir, "config.json"));
+        store.Save(config);
+        using var saved = JsonDocument.Parse(File.ReadAllText(store.FilePath));
+        var fields = saved.RootElement.GetProperty("persona").EnumerateObject().Select(p => p.Name).Order();
+        Assert.Equal(["customText", "inPlaceSelection", "popupSelection", "presetPrompts"], fields);
 
-        persona = persona.WithActiveEditorText("Custom CS style");
-        Assert.True(persona.IsPromptCustomized(PersonaPreset.ComputerScience));
-        Assert.True(persona.CanResetActivePrompt);
+        var persona = store.Load().Persona;
+        Assert.Equal(new ActivePersonaSelection.Preset(PersonaPreset.Colloquial), persona.InPlaceSelection);
+        Assert.Equal(ActivePersonaSelection.Custom.Instance, persona.PopupSelection);
+        Assert.Equal("  My style  ", persona.CustomText);
+        Assert.Equal("My academic style", persona.PresetPrompts["academic"]);
+        Assert.Equal("Keep this too", persona.PresetPrompts["future"]);
+    }
 
-        var mode = Assert.IsType<TranslationMode.Persona>(persona.ResolvedMode);
-        Assert.Equal("计算机", mode.Label);
-        Assert.Equal("Custom CS style", mode.Instruction);
+    [Theory]
+    [InlineData("""{ "selection": { "preset": { "_0": "medical" } } }""", PersonaPreset.Colloquial, PersonaPreset.Medical)]
+    [InlineData("""{ "selection": { "preset": { "_0": "removed" } } }""", PersonaPreset.Colloquial, PersonaPreset.Formal)]
+    [InlineData("""{ "selection": { "preset": { "_0": 7 } } }""", PersonaPreset.Colloquial, PersonaPreset.Formal)]
+    [InlineData("""{ "selection": { "custom": {} }, "INPLACESELECTION": { "preset": { "_0": "medical" } } }""", PersonaPreset.Medical, PersonaPreset.Formal)]
+    [InlineData("""{ "selection": { "custom": {} }, "POPUPSELECTION": { "preset": { "_0": "academic" } } }""", PersonaPreset.Colloquial, PersonaPreset.Academic)]
+    [InlineData("""{ "inPlaceSelection": { "preset": { "_0": 7 } }, "popupSelection": { "preset": { "_0": "medical" } } }""", PersonaPreset.Colloquial, PersonaPreset.Medical)]
+    [InlineData("""{ "selection": { "custom": {} }, "popupSelection": null }""", PersonaPreset.Colloquial, PersonaPreset.Formal)]
+    [InlineData("""{ "inPlaceSelection": { "preset": { "_0": "removed" } }, "popupSelection": { "custom": false } }""", PersonaPreset.Formal, PersonaPreset.Formal)]
+    public void StyleSelectionsMigrateAndRecoverIndependently(string styles, PersonaPreset inPlace, PersonaPreset popup)
+    {
+        var persona = LoadJson($$"""{ "persona": {{styles}} }""").Persona;
 
-        persona = persona.WithResetActivePrompt();
-        Assert.False(persona.CanResetActivePrompt);
-        Assert.Equal(PersonaPreset.ComputerScience.DefaultInstruction(), persona.ActiveEditorText);
+        Assert.Equal(new ActivePersonaSelection.Preset(inPlace), persona.InPlaceSelection);
+        Assert.Equal(new ActivePersonaSelection.Preset(popup), persona.PopupSelection);
+    }
 
-        // Empty custom falls back to colloquial
-        var emptyCustom = persona with { Selection = ActivePersonaSelection.Custom.Instance, CustomText = "   " };
-        Assert.IsType<TranslationMode.Colloquial>(emptyCustom.ResolvedMode);
+    [Fact]
+    public void EditingAndResettingOneStylePreservesTheOtherStyleAndBothBindings()
+    {
+        var custom = ActivePersonaSelection.Custom.Instance;
+        var formal = new ActivePersonaSelection.Preset(PersonaPreset.Formal);
+        var original = PersonaConfig.Default with { InPlaceSelection = formal, PopupSelection = custom };
+        var edited = original.WithEditorText("Formal override", formal).WithEditorText("  Custom override  ", custom);
+
+        Assert.False(original.CanResetPromptFor(formal));
+        Assert.True(edited.CanResetPromptFor(formal));
+        Assert.True(edited.CanResetPromptFor(custom));
+        Assert.Equal("Formal override", edited.EditorTextFor(formal));
+        Assert.Equal("  Custom override  ", edited.EditorTextFor(custom));
+        Assert.Equal(new TranslationMode.Persona("书面", "Formal override"), edited.ResolvedInPlaceMode);
+        Assert.Equal(new TranslationMode.Persona("自定义", "Custom override"), edited.ResolvedPopupMode);
+
+        var reset = edited.WithResetPromptFor(formal);
+        Assert.False(reset.CanResetPromptFor(formal));
+        Assert.Equal(PersonaPreset.Formal.DefaultInstruction(), reset.EditorTextFor(formal));
+        Assert.Equal(edited.ResolvedPopupMode, reset.ResolvedPopupMode);
+        reset = reset.WithResetPromptFor(custom);
+        Assert.False(reset.CanResetPromptFor(custom));
+        Assert.Equal(reset.ResolvedColloquialMode, reset.ResolvedPopupMode);
+        Assert.Equal(formal, reset.InPlaceSelection);
+        Assert.Equal(custom, reset.PopupSelection);
+        Assert.Equal(reset.ResolvedColloquialMode, reset.WithEditorText("   ", custom).ResolvedPopupMode);
     }
 }

@@ -75,8 +75,12 @@ public sealed class TranslationCoordinatorTests
         var hud = new FakeHudPresenter();
         var card = new FakeResultCardPresenter();
 
+        var config = ConfigWithKey() with
+        {
+            Persona = PersonaConfig.Default with { InPlaceSelection = new ActivePersonaSelection.Preset(PersonaPreset.Formal) }
+        };
         var coordinator = new TranslationCoordinator(interactor, clipboard, translator, hud, card);
-        await coordinator.TriggerAsync(new TranslationMode.Colloquial(), ConfigWithKey());
+        await coordinator.TriggerAsync(config.Persona.ResolvedInPlaceMode, config);
 
         Assert.Equal(0, interactor.PasteCount);
         Assert.Empty(clipboard.WrittenStrings);
@@ -84,6 +88,7 @@ public sealed class TranslationCoordinatorTests
         Assert.Equal("user-image-or-text", clipboard.CurrentValue);
         var shown = Assert.Single(card.ShownPayloads);
         Assert.Equal("只读段落", shown.TranslatedText);
+        Assert.Equal("书面", Assert.IsType<TranslationMode.Persona>(shown.Mode).Label);
         Assert.Equal("Ctrl+1", shown.HotkeyDisplay);
         Assert.Equal(TranslationPresentation.Auto, shown.Presentation);
     }
@@ -117,14 +122,14 @@ public sealed class TranslationCoordinatorTests
         };
 
         var coordinator = new TranslationCoordinator(interactor, clipboard, translator, hud, card);
-        var mode = new TranslationMode.Persona("书面", "Formal");
+        var mode = config.Persona.ResolvedPopupMode;
         await coordinator.TriggerAsync(mode, config, presentation: TranslationPresentation.ResultCard);
 
         var shown = Assert.Single(card.ShownPayloads);
         Assert.Equal("Hello", shown.TranslatedText);
         Assert.Equal(mode, shown.Mode);
         Assert.Equal(TranslationPresentation.ResultCard, shown.Presentation);
-        Assert.Equal("Ctrl+3", shown.HotkeyDisplay);
+        Assert.Equal("Ctrl+2", shown.HotkeyDisplay);
         Assert.Empty(clipboard.WrittenStrings);
         Assert.Equal(0, interactor.PasteCount);
         Assert.Empty(hud.Errors);
