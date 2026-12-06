@@ -2,6 +2,13 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.5.1] - 2026-12-06
+
+### Fixed
+- **Prevent model name truncation in the macOS sidebar status anchor**:
+  - Moved the active target language indicator onto the first line beside `已就绪` (`已就绪 · <语言>`) when healthy (omitted during permission/API warning states) so the second line is dedicated exclusively to the model identifier (e.g. `deepseek-chat`).
+  - Reclaimed ~20pt of horizontal space by replacing the extra `Spacer` gap with a full-width text column, keeping both status and model name legible without premature ellipsis.
+
 ## [2.5.0] - 2026-12-06
 
 ### Added
