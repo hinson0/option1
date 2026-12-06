@@ -22,6 +22,12 @@
 
 ## Demo
 
+### Translate selected text in place
+
 https://github.com/user-attachments/assets/2dc89158-8137-4839-a73f-5f7606e90b58
+
+### Conversational in-place translation in WeChat (`⌥1`)
+
+https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 See the [macOS screenshots](./README.zh-CN.md#%E7%95%8C%E9%9D%A2%E6%88%AA%E5%9B%BE).

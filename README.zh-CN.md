@@ -22,7 +22,13 @@
 
 ## 演示视频
 
+### 选区原地翻译
+
 https://github.com/user-attachments/assets/47bbd30c-5c8d-4c80-a568-ee81afc8b2dc
+
+### 微信聊天口语化原地翻译（`⌥1`）
+
+https://github.com/user-attachments/assets/c1d29cc4-a13f-4ccb-970d-3be959540e43
 
 ## 界面截图
 
