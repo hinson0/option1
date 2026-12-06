@@ -27,6 +27,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly Action _onQuit;
 
     private AppConfig _config;
+    private ActivePersonaSelection _editingSelection;
     private SettingsTab _selectedTab = SettingsTab.QuickTranslate;
     private string? _hotkeyError;
     private bool _launchAtLogin;
@@ -51,6 +52,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _configStore = configStore;
         _config = initialConfig;
+        _editingSelection = initialConfig.Persona.InPlaceSelection;
         _translator = translator;
         _updater = updater;
         _getLaunchAtLogin = getLaunchAtLogin;
@@ -113,10 +115,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ? "未配置 API Key"
         : HasHotkeyError
             ? "快捷键冲突"
-            : $"就绪 · {_config.Hotkeys.Colloquial.CompactDisplayString}";
+            : $"就绪 · {_config.Hotkeys.InPlace.CompactDisplayString}";
 
-    public HotkeyBinding ColloquialBinding => _config.Hotkeys.Colloquial;
-    public HotkeyBinding PersonaBinding => _config.Hotkeys.Persona;
+    public HotkeyBinding InPlaceBinding => _config.Hotkeys.InPlace;
     public HotkeyBinding PopupBinding => _config.Hotkeys.Popup;
 
     public TranslationDirection Direction
@@ -131,36 +132,68 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set => UpdateConfig(_config with { Translation = _config.Translation with { ShowCardOnReadOnly = value } });
     }
 
-    public ActivePersonaSelection PersonaSelection
+    public ActivePersonaSelection InPlaceSelection
     {
-        get => _config.Persona.Selection;
+        get => _config.Persona.InPlaceSelection;
         set
         {
-            UpdateConfig(_config with { Persona = _config.Persona with { Selection = value } });
-            OnPropertyChanged(nameof(ActivePromptText));
-            OnPropertyChanged(nameof(CanResetActivePrompt));
-            OnPropertyChanged(nameof(ActivePersonaDisplayName));
+            if (InPlaceSelection == value) return;
+            UpdateConfig(_config with { Persona = _config.Persona with { InPlaceSelection = value } });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(InPlaceStyleDisplayName));
         }
     }
 
-    public string ActivePersonaDisplayName => _config.Persona.Selection switch
+    public ActivePersonaSelection PopupSelection
+    {
+        get => _config.Persona.PopupSelection;
+        set
+        {
+            if (PopupSelection == value) return;
+            UpdateConfig(_config with { Persona = _config.Persona with { PopupSelection = value } });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PopupStyleDisplayName));
+        }
+    }
+
+    public ActivePersonaSelection EditingSelection
+    {
+        get => _editingSelection;
+        set
+        {
+            if (_editingSelection == value) return;
+            _editingSelection = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(EditingStyleDisplayName));
+            OnPropertyChanged(nameof(EditingPromptText));
+            OnPropertyChanged(nameof(CanResetEditingPrompt));
+        }
+    }
+
+    public static string FormatStyleDisplayName(ActivePersonaSelection selection) => selection switch
     {
         ActivePersonaSelection.Preset p => p.Value.DisplayName(),
         ActivePersonaSelection.Custom => "自定义",
-        _ => "计算机"
+        _ => throw new ArgumentOutOfRangeException(nameof(selection))
     };
 
-    public string ActivePromptText
+    public string InPlaceStyleDisplayName => FormatStyleDisplayName(InPlaceSelection);
+    public string PopupStyleDisplayName => FormatStyleDisplayName(PopupSelection);
+    public string EditingStyleDisplayName => FormatStyleDisplayName(EditingSelection);
+
+    public string EditingPromptText
     {
-        get => _config.Persona.ActiveEditorText;
+        get => _config.Persona.EditorTextFor(EditingSelection);
         set
         {
-            UpdateConfig(_config with { Persona = _config.Persona.WithActiveEditorText(value) });
-            OnPropertyChanged(nameof(CanResetActivePrompt));
+            if (EditingPromptText == value) return;
+            UpdateConfig(_config with { Persona = _config.Persona.WithEditorText(value, EditingSelection) });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanResetEditingPrompt));
         }
     }
 
-    public bool CanResetActivePrompt => _config.Persona.CanResetActivePrompt;
+    public bool CanResetEditingPrompt => _config.Persona.CanResetPromptFor(EditingSelection);
 
     public string ApiKey
     {
@@ -276,33 +309,21 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public void SuspendHotkeys() => _onSuspendHotkeys();
     public void ResumeHotkeys() => _onResumeHotkeys();
 
-    public void CommitColloquialHotkey(HotkeyBinding candidate)
+    public void CommitInPlaceHotkey(HotkeyBinding candidate)
     {
-        var err = candidate.Validate(new[] { _config.Hotkeys.Persona, _config.Hotkeys.Popup });
+        var err = candidate.Validate(PopupBinding);
         if (err is not null)
         {
             HotkeyError = err.Value.Message();
             return;
         }
         HotkeyError = null;
-        UpdateConfig(_config with { Hotkeys = _config.Hotkeys with { Colloquial = candidate } });
-    }
-
-    public void CommitPersonaHotkey(HotkeyBinding candidate)
-    {
-        var err = candidate.Validate(new[] { _config.Hotkeys.Colloquial, _config.Hotkeys.Popup });
-        if (err is not null)
-        {
-            HotkeyError = err.Value.Message();
-            return;
-        }
-        HotkeyError = null;
-        UpdateConfig(_config with { Hotkeys = _config.Hotkeys with { Persona = candidate } });
+        UpdateConfig(_config with { Hotkeys = _config.Hotkeys with { InPlace = candidate } });
     }
 
     public void CommitPopupHotkey(HotkeyBinding candidate)
     {
-        var err = candidate.Validate(new[] { _config.Hotkeys.Colloquial, _config.Hotkeys.Persona });
+        var err = candidate.Validate(InPlaceBinding);
         if (err is not null)
         {
             HotkeyError = err.Value.Message();
@@ -312,15 +333,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UpdateConfig(_config with { Hotkeys = _config.Hotkeys with { Popup = candidate } });
     }
 
-    public void ResetColloquialHotkey() => CommitColloquialHotkey(HotkeyBinding.DefaultColloquial);
-    public void ResetPersonaHotkey() => CommitPersonaHotkey(HotkeyBinding.DefaultPersona);
+    public void ResetInPlaceHotkey() => CommitInPlaceHotkey(HotkeyBinding.DefaultInPlace);
     public void ResetPopupHotkey() => CommitPopupHotkey(HotkeyBinding.DefaultPopup);
 
-    public void ResetActivePrompt()
+    public void ResetEditingPrompt()
     {
-        UpdateConfig(_config with { Persona = _config.Persona.WithResetActivePrompt() });
-        OnPropertyChanged(nameof(ActivePromptText));
-        OnPropertyChanged(nameof(CanResetActivePrompt));
+        UpdateConfig(_config with { Persona = _config.Persona.WithResetPromptFor(EditingSelection) });
+        OnPropertyChanged(nameof(EditingPromptText));
+        OnPropertyChanged(nameof(CanResetEditingPrompt));
     }
 
     public async Task TestConnectionAsync()
@@ -406,8 +426,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
         }
         _onConfigChanged(next);
-        OnPropertyChanged(nameof(ColloquialBinding));
-        OnPropertyChanged(nameof(PersonaBinding));
+        OnPropertyChanged(nameof(InPlaceBinding));
         OnPropertyChanged(nameof(PopupBinding));
         OnPropertyChanged(nameof(Direction));
         OnPropertyChanged(nameof(ShowCardOnReadOnly));

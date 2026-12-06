@@ -13,14 +13,14 @@ public partial class ShortcutRecorderControl : UserControl
             nameof(Binding),
             typeof(HotkeyBinding),
             typeof(ShortcutRecorderControl),
-            new PropertyMetadata(HotkeyBinding.DefaultColloquial, OnBindingPropertyChanged));
+            new PropertyMetadata(HotkeyBinding.DefaultInPlace, OnBindingPropertyChanged));
 
     public static readonly DependencyProperty DefaultBindingProperty =
         DependencyProperty.Register(
             nameof(DefaultBinding),
             typeof(HotkeyBinding),
             typeof(ShortcutRecorderControl),
-            new PropertyMetadata(HotkeyBinding.DefaultColloquial, OnBindingPropertyChanged));
+            new PropertyMetadata(HotkeyBinding.DefaultInPlace, OnBindingPropertyChanged));
 
     private bool _isRecording;
 

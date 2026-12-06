@@ -26,12 +26,12 @@
 
                         <StackPanel Grid.Column="0">
                             <TextBlock x:Name="EditableDemoTitle"
-                                       Text="输入框按 Ctrl+1 / Ctrl+2"
+                                       Text="原地翻译按 Ctrl+1"
                                        FontSize="12.5"
                                        FontWeight="SemiBold"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource AccentInkBrush}" />
-                            <TextBlock Text="不弹窗、不抢焦点：选中局部或全框自动抓取，原地替换为英文/译文，支持 Ctrl+Z 撤回。"
+                            <TextBlock Text="输入框直接替换原文，可按 Ctrl+Z 撤回。在网页、PDF 等只读区域选中文字，可自动弹出译文卡。"
                                        FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
@@ -40,12 +40,12 @@
 
                         <StackPanel Grid.Column="2">
                             <TextBlock x:Name="PopupDemoTitle"
-                                       Text="浮窗对照按 Ctrl+3"
+                                       Text="浮窗对照按 Ctrl+2"
                                        FontSize="12.5"
                                        FontWeight="SemiBold"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource StatusGreenTextBrush}" />
-                            <TextBlock Text="用当前风格打开译文浮窗，保留原文，支持切换风格重译、一键复制与 Esc 关闭。"
+                            <TextBlock Text="保留原文，在浮窗中对照译文。可切换风格重译、复制译文，按 Esc 关闭。"
                                        FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
@@ -73,16 +73,17 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock Text="口语模式快捷键"
+                        <TextBlock Text="原地翻译"
                                    FontSize="13.5"
                                    FontWeight="Medium"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="默认 Ctrl+1，适合聊天沟通与日常快速表达。"
+                        <TextBlock Text="默认 Ctrl+1。输入框直接替换原文，只读选区可自动弹出浮卡。"
+                                   TextWrapping="Wrap"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,3,0,0" />
                     </StackPanel>
-                    <controls:ShortcutRecorderControl x:Name="ColloquialRecorder" Grid.Column="1" VerticalAlignment="Center" />
+                    <controls:ShortcutRecorderControl x:Name="InPlaceRecorder" Grid.Column="1" VerticalAlignment="Center" />
                 </Grid>
 
                 <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
@@ -93,32 +94,11 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock x:Name="PersonaRowTitle"
-                                   Text="风格预设快捷键（当前：计算机）"
+                        <TextBlock Text="浮窗对照"
                                    FontSize="13.5"
                                    FontWeight="Medium"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="默认 Ctrl+2，按「提示词」页面选中的角色风格翻译。"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Margin="0,3,0,0" />
-                    </StackPanel>
-                    <controls:ShortcutRecorderControl x:Name="PersonaRecorder" Grid.Column="1" VerticalAlignment="Center" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
-
-                <Grid Margin="18,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock Text="浮窗对照快捷键"
-                                   FontSize="13.5"
-                                   FontWeight="Medium"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="默认 Ctrl+3。有选区翻选区，无选区翻整框。使用当前风格，译文在浮窗中对照、复制，原文保留。"
+                        <TextBlock Text="默认 Ctrl+2。有选区翻选区，无选区翻整框，仅在浮窗查看和复制，原文保留。"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    TextWrapping="Wrap"
@@ -151,6 +131,68 @@
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimaryBrush}"
                            Margin="18,14,18,10" />
+
+                <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
+
+                <Grid Margin="18,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                        <TextBlock Text="原地翻译风格"
+                                   FontSize="13.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock x:Name="InPlaceStyleSubtitle"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,3,0,0" />
+                    </StackPanel>
+                    <ComboBox x:Name="InPlaceStyleCombo"
+                              Grid.Column="1"
+                              Width="168"
+                              Height="32"
+                              FontSize="12.5"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="原地翻译风格"
+                              DisplayMemberPath="Value"
+                              IsSynchronizedWithCurrentItem="False"
+                              SelectedValuePath="Key"
+                              SelectedValue="{Binding InPlaceSelection, Mode=TwoWay}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
+
+                <Grid Margin="18,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                        <TextBlock Text="浮窗对照风格"
+                                   FontSize="13.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock x:Name="PopupStyleSubtitle"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,3,0,0" />
+                    </StackPanel>
+                    <ComboBox x:Name="PopupStyleCombo"
+                              Grid.Column="1"
+                              Width="168"
+                              Height="32"
+                              FontSize="12.5"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="浮窗对照风格"
+                              DisplayMemberPath="Value"
+                              IsSynchronizedWithCurrentItem="False"
+                              SelectedValuePath="Key"
+                              SelectedValue="{Binding PopupSelection, Mode=TwoWay}" />
+                </Grid>
 
                 <Border Height="1" Background="{DynamicResource BorderBrushSubtle}" />
 

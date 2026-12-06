@@ -2,23 +2,25 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <!-- Persona Tiles Card -->
+        <!-- Style Tiles Card -->
         <Border Style="{StaticResource Option1CardBorder}" Padding="18,16">
             <StackPanel>
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0"
-                               Text="Persona 角色预设"
+                               Text="翻译风格预设"
                                FontSize="13"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center" />
-                    <TextBlock x:Name="ActiveBadgeText"
+                    <TextBlock x:Name="StyleAssignmentHint"
                                Grid.Column="1"
-                               Text="Ctrl+2 生效中"
+                               TextWrapping="Wrap"
+                               Margin="12,0,0,0"
+                               HorizontalAlignment="Right"
                                FontFamily="Consolas, Microsoft YaHei UI"
                                FontSize="11.5"
                                FontWeight="SemiBold"
@@ -26,7 +28,7 @@
                                VerticalAlignment="Center" />
                 </Grid>
 
-                <UniformGrid x:Name="PersonaGrid" Columns="3" Rows="2" />
+                <UniformGrid x:Name="StyleGrid" Columns="3" Rows="2" />
             </StackPanel>
         </Border>
 
@@ -40,11 +42,12 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
                         <TextBlock x:Name="EditorTitleText"
-                                   Text="计算机 · 提示词指令"
+                                   Text="提示词指令"
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="修改内容实时自动保存，无需额外点击提交。"
+                        <TextBlock Text="修改内容实时自动保存。系统仅返回译文，保留代码与 URL，并自动忽略无意义的口水词与明显错别字。"
+                                   TextWrapping="Wrap"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Margin="0,3,0,0" />

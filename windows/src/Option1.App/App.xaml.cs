@@ -28,6 +28,7 @@ public partial class App : Application
     private AppConfig? _lastAppliedConfig;
     private Task _resultWindowFocusRestored = Task.CompletedTask;
     private int _hotkeyTriggerVersion;
+    private bool _isTranslationBusy;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -138,39 +139,26 @@ public partial class App : Application
             Dispatcher.InvokeAsync(() => _mainWindow?.SelectTabAndPresent(SettingsTab.General));
         _trayIcon.QuitRequested += ExitApplication;
 
-        _hotkeyManager.ColloquialTriggered += TriggerColloquial;
-        _hotkeyManager.PersonaTriggered += TriggerPersona;
+        _hotkeyManager.InPlaceTriggered += TriggerInPlace;
         _hotkeyManager.PopupTriggered += TriggerPopup;
 
         _statusHud.BusyStateChanged += busy =>
         {
-            var cfg = _viewModel?.Config ?? AppConfig.Default;
-            _trayIcon?.UpdateState(
-                cfg.Hotkeys.Colloquial.CompactDisplayString,
-                cfg.Hotkeys.Persona.CompactDisplayString,
-                cfg.Hotkeys.Popup.CompactDisplayString,
-                _viewModel?.ActivePersonaDisplayName ?? "计算机",
-                _updater?.Status.AvailableRelease?.Version.DisplayString,
-                busy);
+            _isTranslationBusy = busy;
+            RefreshTrayState();
         };
     }
 
-    private async void TriggerColloquial()
+    private async void TriggerInPlace()
     {
         if (_viewModel is null) return;
-        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedColloquialMode, TranslationPresentation.Auto);
-    }
-
-    private async void TriggerPersona()
-    {
-        if (_viewModel is null) return;
-        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedMode, TranslationPresentation.Auto);
+        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedInPlaceMode, TranslationPresentation.Auto);
     }
 
     private async void TriggerPopup()
     {
         if (_viewModel is null) return;
-        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedMode, TranslationPresentation.ResultCard);
+        await TriggerTranslationAsync(_viewModel.Config.Persona.ResolvedPopupMode, TranslationPresentation.ResultCard);
     }
 
     private async Task TriggerTranslationAsync(TranslationMode mode, TranslationPresentation presentation)
@@ -217,11 +205,10 @@ public partial class App : Application
         }
 
         var cfg = _viewModel.Config;
-        var updatedPersona = cfg.Persona with { Selection = selection };
         var sw = Stopwatch.StartNew();
         var translated = await _translator.TranslateAsync(
             sourceText,
-            updatedPersona.ResolvedMode,
+            cfg.Persona.ResolveMode(selection),
             direction,
             cfg.Api,
             cancellationToken);
@@ -266,28 +253,27 @@ public partial class App : Application
             }
         }
 
-        var prevLabel = prev is null ? null : ResolvePersonaDisplayName(prev.Persona.Selection);
-        var nextLabel = _viewModel?.ActivePersonaDisplayName ?? ResolvePersonaDisplayName(cfg.Persona.Selection);
-        if (prev is null || prev.Hotkeys != cfg.Hotkeys || prevLabel != nextLabel)
+        if (prev is null || prev.Hotkeys != cfg.Hotkeys ||
+            prev.Persona.InPlaceSelection != cfg.Persona.InPlaceSelection ||
+            prev.Persona.PopupSelection != cfg.Persona.PopupSelection)
         {
-            _trayIcon?.UpdateState(
-                cfg.Hotkeys.Colloquial.CompactDisplayString,
-                cfg.Hotkeys.Persona.CompactDisplayString,
-                cfg.Hotkeys.Popup.CompactDisplayString,
-                nextLabel,
-                _updater?.Status.AvailableRelease?.Version.DisplayString,
-                isBusy: false);
+            RefreshTrayState();
         }
 
         _lastAppliedConfig = cfg;
     }
 
-    private static string ResolvePersonaDisplayName(ActivePersonaSelection selection) => selection switch
+    private void RefreshTrayState()
     {
-        ActivePersonaSelection.Preset p => p.Value.DisplayName(),
-        ActivePersonaSelection.Custom => "自定义",
-        _ => "计算机"
-    };
+        if (_viewModel is null) return;
+        _trayIcon?.UpdateState(
+            _viewModel.InPlaceBinding.CompactDisplayString,
+            _viewModel.InPlaceStyleDisplayName,
+            _viewModel.PopupBinding.CompactDisplayString,
+            _viewModel.PopupStyleDisplayName,
+            _viewModel.UpdateStatus.AvailableRelease?.Version.DisplayString,
+            _isTranslationBusy);
+    }
 
     private void PrepareForInstallerHandoff()
     {
@@ -310,14 +296,7 @@ public partial class App : Application
         if (_viewModel is not null)
         {
             _viewModel.UpdateStatus = status;
-            var cfg = _viewModel.Config;
-            _trayIcon?.UpdateState(
-                cfg.Hotkeys.Colloquial.CompactDisplayString,
-                cfg.Hotkeys.Persona.CompactDisplayString,
-                cfg.Hotkeys.Popup.CompactDisplayString,
-                _viewModel.ActivePersonaDisplayName,
-                status.AvailableRelease?.Version.DisplayString,
-                isBusy: false);
+            RefreshTrayState();
         }
     }
 

@@ -16,7 +16,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
     private string _translatedText = "";
     private TranslationDirection _direction = TranslationDirection.Auto;
     private bool _suppressSelectionEvent;
-    private bool _isPersonaDropDownOpen;
+    private bool _isStyleDropDownOpen;
     private CancellationTokenSource? _retranslateCts;
     private nint _previousForegroundHwnd;
 
@@ -34,7 +34,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
             SetCopiedVisual(false);
         };
 
-        PopulatePersonaItems();
+        PopulateStyleItems();
     }
 
     public Task ShowResultAsync(TranslationCardPayload payload, CancellationToken cancellationToken = default) =>
@@ -71,19 +71,19 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
     public Task HideAsync(CancellationToken cancellationToken = default) =>
         Dispatcher.InvokeAsync(() => DismissInternal(restorePreviousFocus: true)).Task;
 
-    private void PopulatePersonaItems()
+    private void PopulateStyleItems()
     {
         _suppressSelectionEvent = true;
-        PersonaSelector.Items.Clear();
+        StyleSelector.Items.Clear();
         foreach (var preset in PersonaPresetExtensions.AllPresets)
         {
-            PersonaSelector.Items.Add(new ComboBoxItem
+            StyleSelector.Items.Add(new ComboBoxItem
             {
                 Content = preset.DisplayName(),
                 Tag = new ActivePersonaSelection.Preset(preset)
             });
         }
-        PersonaSelector.Items.Add(new ComboBoxItem
+        StyleSelector.Items.Add(new ComboBoxItem
         {
             Content = "自定义",
             Tag = ActivePersonaSelection.Custom.Instance
@@ -105,11 +105,11 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
             _ => ActivePersonaSelection.Custom.Instance
         };
 
-        foreach (ComboBoxItem item in PersonaSelector.Items)
+        foreach (ComboBoxItem item in StyleSelector.Items)
         {
             if (Equals(item.Tag, target))
             {
-                PersonaSelector.SelectedItem = item;
+                StyleSelector.SelectedItem = item;
                 break;
             }
         }
@@ -131,13 +131,13 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
         Activate();
     }
 
-    private async void OnPersonaSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnStyleSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSelectionEvent || RetranslateHandler is null)
         {
             return;
         }
-        if (PersonaSelector.SelectedItem is not ComboBoxItem item || item.Tag is not ActivePersonaSelection selection)
+        if (StyleSelector.SelectedItem is not ComboBoxItem item || item.Tag is not ActivePersonaSelection selection)
         {
             return;
         }
@@ -248,12 +248,12 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
         }
     }
 
-    private void OnPersonaDropDownOpened(object? sender, EventArgs e) => _isPersonaDropDownOpen = true;
-    private void OnPersonaDropDownClosed(object? sender, EventArgs e) => _isPersonaDropDownOpen = false;
+    private void OnStyleDropDownOpened(object? sender, EventArgs e) => _isStyleDropDownOpen = true;
+    private void OnStyleDropDownClosed(object? sender, EventArgs e) => _isStyleDropDownOpen = false;
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        if (!_isPersonaDropDownOpen && IsVisible)
+        if (!_isStyleDropDownOpen && IsVisible)
         {
             DismissInternal(restorePreviousFocus: false);
         }

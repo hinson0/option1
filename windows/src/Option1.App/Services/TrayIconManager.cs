@@ -9,18 +9,17 @@ internal sealed class TrayIconManager : IDisposable
     private const uint TrayIconId = 1;
     private const uint MenuOpenMain = 1001;
     private const uint MenuUpdateAvailable = 1002;
-    private const uint MenuStatusColloquial = 1003;
-    private const uint MenuStatusPersona = 1004;
+    private const uint MenuStatusInPlace = 1003;
+    private const uint MenuStatusPopup = 1004;
     private const uint MenuQuit = 1005;
-    private const uint MenuStatusPopup = 1006;
 
     private readonly NativeMessageWindow _messageWindow;
     private nint _hIcon;
     private bool _added;
-    private string _colloquialDisplay = "Ctrl+1";
-    private string _personaDisplay = "Ctrl+2";
-    private string _popupDisplay = "Ctrl+3";
-    private string _personaLabel = "计算机";
+    private string _inPlaceDisplay = "Ctrl+1";
+    private string _inPlaceStyleLabel = "口语化";
+    private string _popupDisplay = "Ctrl+2";
+    private string _popupStyleLabel = "书面";
     private string? _availableUpdateTag;
     private bool _isBusy;
 
@@ -41,12 +40,12 @@ internal sealed class TrayIconManager : IDisposable
         RegisterTrayIcon();
     }
 
-    public void UpdateState(string colloquialHotkey, string personaHotkey, string popupHotkey, string personaLabel, string? availableUpdateTag, bool isBusy)
+    public void UpdateState(string inPlaceHotkey, string inPlaceStyleLabel, string popupHotkey, string popupStyleLabel, string? availableUpdateTag, bool isBusy)
     {
-        _colloquialDisplay = colloquialHotkey;
-        _personaDisplay = personaHotkey;
+        _inPlaceDisplay = inPlaceHotkey;
+        _inPlaceStyleLabel = inPlaceStyleLabel;
         _popupDisplay = popupHotkey;
-        _personaLabel = personaLabel;
+        _popupStyleLabel = popupStyleLabel;
         _availableUpdateTag = availableUpdateTag;
         _isBusy = isBusy;
         RefreshTooltip();
@@ -100,7 +99,7 @@ internal sealed class TrayIconManager : IDisposable
     {
         var baseTip = _isBusy
             ? "option1 · 正在翻译…"
-            : $"option1 · {_colloquialDisplay} / {_personaDisplay} ({_personaLabel}) / 浮窗 {_popupDisplay}";
+            : $"option1 · {_inPlaceDisplay} ({_inPlaceStyleLabel}) / 浮窗 {_popupDisplay} ({_popupStyleLabel})";
         return baseTip.Length > 120 ? baseTip[..120] : baseTip;
     }
 
@@ -136,9 +135,8 @@ internal sealed class TrayIconManager : IDisposable
                 }
             }
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
-            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusColloquial, $"口语模式\t{_colloquialDisplay}");
-            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusPersona, $"风格（{_personaLabel}）\t{_personaDisplay}");
-            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusPopup, $"浮窗对照（{_personaLabel}）\t{_popupDisplay}");
+            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusInPlace, $"原地翻译（{_inPlaceStyleLabel}）\t{_inPlaceDisplay}");
+            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusPopup, $"浮窗对照（{_popupStyleLabel}）\t{_popupDisplay}");
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuQuit, "退出 option1");
 

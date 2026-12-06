@@ -10,12 +10,12 @@ public partial class PromptsPage : UserControl
 {
     private MainViewModel? _vm;
     private bool _syncing;
-    private readonly List<(Button Button, ActivePersonaSelection Selection, string Label)> _tiles = [];
+    private readonly List<(Button Button, ActivePersonaSelection Selection, TextBlock Caption, string Label)> _tiles = [];
 
     public PromptsPage()
     {
         InitializeComponent();
-        BuildPersonaTiles();
+        BuildStyleTiles();
     }
 
     internal void Bind(MainViewModel vm)
@@ -29,9 +29,9 @@ public partial class PromptsPage : UserControl
         Refresh();
     }
 
-    private void BuildPersonaTiles()
+    private void BuildStyleTiles()
     {
-        PersonaGrid.Children.Clear();
+        StyleGrid.Children.Clear();
         _tiles.Clear();
 
         foreach (var preset in PersonaPresetExtensions.AllPresets)
@@ -43,11 +43,16 @@ public partial class PromptsPage : UserControl
 
     private void AddTile(ActivePersonaSelection selection, string label)
     {
+        var caption = new TextBlock
+        {
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
         var btn = new Button
         {
-            Content = label,
+            Content = caption,
             Margin = new Thickness(0, 0, 8, 8),
-            Height = 40,
+            MinHeight = 48,
             FontSize = 13,
             FontWeight = FontWeights.Medium,
             Style = (Style)Application.Current.FindResource("Option1SecondaryButton")
@@ -56,11 +61,11 @@ public partial class PromptsPage : UserControl
         {
             if (_vm is not null)
             {
-                _vm.PersonaSelection = selection;
+                _vm.EditingSelection = selection;
             }
         };
-        _tiles.Add((btn, selection, label));
-        PersonaGrid.Children.Add(btn);
+        _tiles.Add((btn, selection, caption, label));
+        StyleGrid.Children.Add(btn);
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
@@ -70,20 +75,24 @@ public partial class PromptsPage : UserControl
         if (_vm is null) return;
         _syncing = true;
 
-        ActiveBadgeText.Text = $"{_vm.PersonaBinding.CompactDisplayString} / {_vm.PopupBinding.CompactDisplayString} 生效中";
-        EditorTitleText.Text = $"{_vm.ActivePersonaDisplayName} · 提示词指令";
+        StyleAssignmentHint.Text = $"点选切换编辑；在「快捷翻译」为 {_vm.InPlaceBinding.CompactDisplayString} / {_vm.PopupBinding.CompactDisplayString} 指定风格";
+        EditorTitleText.Text = $"{_vm.EditingStyleDisplayName} · 提示词指令";
 
-        if (PromptEditorBox.Text != _vm.ActivePromptText)
+        if (PromptEditorBox.Text != _vm.EditingPromptText)
         {
-            PromptEditorBox.Text = _vm.ActivePromptText;
+            PromptEditorBox.Text = _vm.EditingPromptText;
         }
 
-        ResetPromptButton.Content = _vm.PersonaSelection is ActivePersonaSelection.Custom ? "清空" : "恢复默认";
-        ResetPromptButton.IsEnabled = _vm.CanResetActivePrompt;
+        ResetPromptButton.Content = _vm.EditingSelection is ActivePersonaSelection.Custom ? "清空" : "恢复默认";
+        ResetPromptButton.IsEnabled = _vm.CanResetEditingPrompt;
 
-        foreach (var (btn, sel, _) in _tiles)
+        foreach (var (btn, sel, caption, label) in _tiles)
         {
-            var isSelected = Equals(sel, _vm.PersonaSelection);
+            var keys = new List<string>(2);
+            if (sel == _vm.InPlaceSelection) keys.Add(_vm.InPlaceBinding.CompactDisplayString);
+            if (sel == _vm.PopupSelection) keys.Add(_vm.PopupBinding.CompactDisplayString);
+            caption.Text = keys.Count == 0 ? label : $"{label}\n{string.Join(" / ", keys)}";
+            var isSelected = Equals(sel, _vm.EditingSelection);
             btn.Style = (Style)Application.Current.FindResource(
                 isSelected ? "Option1PrimaryButton" : "Option1SecondaryButton");
         }
@@ -94,11 +103,11 @@ public partial class PromptsPage : UserControl
     private void OnPromptTextChanged(object sender, TextChangedEventArgs e)
     {
         if (_syncing || _vm is null) return;
-        _vm.ActivePromptText = PromptEditorBox.Text;
+        _vm.EditingPromptText = PromptEditorBox.Text;
     }
 
     private void OnResetPromptClick(object sender, RoutedEventArgs e)
     {
-        _vm?.ResetActivePrompt();
+        _vm?.ResetEditingPrompt();
     }
 }
