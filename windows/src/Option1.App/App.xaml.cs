@@ -137,6 +137,16 @@ public partial class App : Application
             Dispatcher.InvokeAsync(() => _mainWindow?.SelectTabAndPresent(SettingsTab.QuickTranslate));
         _trayIcon.OpenUpdateSectionRequested += () =>
             Dispatcher.InvokeAsync(() => _mainWindow?.SelectTabAndPresent(SettingsTab.General));
+        _trayIcon.TargetLanguageSelected += choice =>
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_viewModel is null) return;
+                _viewModel.TargetLanguage = choice;
+                if (choice is TargetLanguageChoice.Custom && !_viewModel.HasNonEmptyCustomTargetLanguage)
+                {
+                    _mainWindow?.SelectTabAndPresent(SettingsTab.Languages);
+                }
+            });
         _trayIcon.QuitRequested += ExitApplication;
 
         _hotkeyManager.InPlaceTriggered += TriggerInPlace;
@@ -197,6 +207,8 @@ public partial class App : Application
         string sourceText,
         ActivePersonaSelection selection,
         TranslationDirection direction,
+        TranslationLanguage nativeLanguage,
+        ResolvedTargetLanguage targetLanguage,
         CancellationToken cancellationToken)
     {
         if (_translator is null || _viewModel is null)
@@ -210,6 +222,8 @@ public partial class App : Application
             sourceText,
             cfg.Persona.ResolveMode(selection),
             direction,
+            nativeLanguage,
+            targetLanguage,
             cfg.Api,
             cancellationToken);
         sw.Stop();
@@ -255,7 +269,8 @@ public partial class App : Application
 
         if (prev is null || prev.Hotkeys != cfg.Hotkeys ||
             prev.Persona.InPlaceSelection != cfg.Persona.InPlaceSelection ||
-            prev.Persona.PopupSelection != cfg.Persona.PopupSelection)
+            prev.Persona.PopupSelection != cfg.Persona.PopupSelection ||
+            prev.Translation != cfg.Translation)
         {
             RefreshTrayState();
         }
@@ -271,6 +286,7 @@ public partial class App : Application
             _viewModel.InPlaceStyleDisplayName,
             _viewModel.PopupBinding.CompactDisplayString,
             _viewModel.PopupStyleDisplayName,
+            _viewModel.Config.Translation,
             _viewModel.UpdateStatus.AvailableRelease?.Version.DisplayString,
             _isTranslationBusy);
     }

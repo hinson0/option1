@@ -41,6 +41,7 @@
                 <!-- Navigation Tabs -->
                 <StackPanel Grid.Row="1">
                     <Button x:Name="NavQuickTranslate" Style="{StaticResource Option1NavButton}" Content="快捷翻译" Margin="0,0,0,4" Click="OnNavQuickTranslateClick" />
+                    <Button x:Name="NavLanguages" Style="{StaticResource Option1NavButton}" Content="翻译语言" Margin="0,0,0,4" Click="OnNavLanguagesClick" />
                     <Button x:Name="NavPrompts" Style="{StaticResource Option1NavButton}" Content="提示词" Margin="0,0,0,4" Click="OnNavPromptsClick" />
                     <Button x:Name="NavModel" Style="{StaticResource Option1NavButton}" Content="大模型" Margin="0,0,0,4" Click="OnNavModelClick" />
                     <Button x:Name="NavGeneral" Style="{StaticResource Option1NavButton}" Margin="0,0,0,4" Click="OnNavGeneralClick">
@@ -114,6 +115,7 @@
                           Padding="28,0,28,24">
                 <Grid>
                     <views:QuickTranslatePage x:Name="QuickTranslateView" />
+                    <views:LanguagesPage x:Name="LanguagesView" Visibility="Collapsed" />
                     <views:PromptsPage x:Name="PromptsView" Visibility="Collapsed" />
                     <views:ModelPage x:Name="ModelView" Visibility="Collapsed" />
                     <views:GeneralPage x:Name="GeneralView" Visibility="Collapsed" />

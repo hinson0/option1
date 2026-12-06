@@ -12,6 +12,8 @@ public interface ITranslator
         string text,
         TranslationMode mode,
         TranslationDirection direction,
+        TranslationLanguage nativeLanguage,
+        ResolvedTargetLanguage targetLanguage,
         ApiConfig config,
         CancellationToken cancellationToken = default);
 }
@@ -22,9 +24,32 @@ public static class TranslatorExtensions
         this ITranslator translator,
         string text,
         TranslationMode mode,
+        TranslationDirection direction,
         ApiConfig config,
         CancellationToken cancellationToken = default) =>
-        translator.TranslateAsync(text, mode, TranslationDirection.ToEnglish, config, cancellationToken);
+        translator.TranslateAsync(
+            text,
+            mode,
+            direction,
+            TranslationLanguage.SimplifiedChinese,
+            ResolvedTargetLanguage.English,
+            config,
+            cancellationToken);
+
+    public static Task<string> TranslateAsync(
+        this ITranslator translator,
+        string text,
+        TranslationMode mode,
+        ApiConfig config,
+        CancellationToken cancellationToken = default) =>
+        translator.TranslateAsync(
+            text,
+            mode,
+            TranslationDirection.ToTarget,
+            TranslationLanguage.SimplifiedChinese,
+            ResolvedTargetLanguage.English,
+            config,
+            cancellationToken);
 }
 
 public sealed class TranslationClient : ITranslator
@@ -138,6 +163,8 @@ public sealed class TranslationClient : ITranslator
         string text,
         TranslationMode mode,
         TranslationDirection direction,
+        TranslationLanguage nativeLanguage,
+        ResolvedTargetLanguage targetLanguage,
         ApiConfig config,
         CancellationToken cancellationToken = default)
     {
@@ -160,7 +187,7 @@ public sealed class TranslationClient : ITranslator
 
         var payload = new ChatCompletionRequest(
             effectiveModel,
-            PromptBuilder.BuildMessages(text, mode, direction),
+            PromptBuilder.BuildMessages(text, mode, direction, nativeLanguage, targetLanguage),
             temperature,
             false);
 

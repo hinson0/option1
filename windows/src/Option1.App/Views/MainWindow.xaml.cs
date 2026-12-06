@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         _vm.PropertyChanged += OnVmPropertyChanged;
 
         QuickTranslateView.Bind(vm);
+        LanguagesView.Bind(vm);
         PromptsView.Bind(vm);
         ModelView.Bind(vm);
         GeneralView.Bind(vm);
@@ -66,11 +67,13 @@ public partial class MainWindow : Window
 
         PaneTitleText.Text = _vm.SelectedTabTitle;
         QuickTranslateView.Visibility = _vm.SelectedTab == SettingsTab.QuickTranslate ? Visibility.Visible : Visibility.Collapsed;
+        LanguagesView.Visibility = _vm.SelectedTab == SettingsTab.Languages ? Visibility.Visible : Visibility.Collapsed;
         PromptsView.Visibility = _vm.SelectedTab == SettingsTab.Prompts ? Visibility.Visible : Visibility.Collapsed;
         ModelView.Visibility = _vm.SelectedTab == SettingsTab.Model ? Visibility.Visible : Visibility.Collapsed;
         GeneralView.Visibility = _vm.SelectedTab == SettingsTab.General ? Visibility.Visible : Visibility.Collapsed;
 
         StyleNavButton(NavQuickTranslate, _vm.SelectedTab == SettingsTab.QuickTranslate);
+        StyleNavButton(NavLanguages, _vm.SelectedTab == SettingsTab.Languages);
         StyleNavButton(NavPrompts, _vm.SelectedTab == SettingsTab.Prompts);
         StyleNavButton(NavModel, _vm.SelectedTab == SettingsTab.Model);
         StyleNavButton(NavGeneral, _vm.SelectedTab == SettingsTab.General);
@@ -94,6 +97,11 @@ public partial class MainWindow : Window
     private void OnNavQuickTranslateClick(object sender, RoutedEventArgs e)
     {
         if (_vm is not null) _vm.SelectedTab = SettingsTab.QuickTranslate;
+    }
+
+    private void OnNavLanguagesClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm is not null) _vm.SelectedTab = SettingsTab.Languages;
     }
 
     private void OnNavPromptsClick(object sender, RoutedEventArgs e)

@@ -9,6 +9,7 @@ namespace Option1.App.ViewModels;
 public enum SettingsTab
 {
     QuickTranslate,
+    Languages,
     Prompts,
     Model,
     General
@@ -82,6 +83,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string SelectedTabTitle => SelectedTab switch
     {
         SettingsTab.QuickTranslate => "快捷翻译",
+        SettingsTab.Languages => "翻译语言",
         SettingsTab.Prompts => "提示词",
         SettingsTab.Model => "大模型",
         SettingsTab.General => "通用与外观",
@@ -115,10 +117,45 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ? "未配置 API Key"
         : HasHotkeyError
             ? "快捷键冲突"
-            : $"就绪 · {_config.Hotkeys.InPlace.CompactDisplayString}";
+            : $"{TargetLanguageDisplayName} · {_config.Hotkeys.InPlace.CompactDisplayString}";
 
     public HotkeyBinding InPlaceBinding => _config.Hotkeys.InPlace;
     public HotkeyBinding PopupBinding => _config.Hotkeys.Popup;
+
+    public TranslationLanguage NativeLanguage
+    {
+        get => _config.Translation.NativeLanguage;
+        set
+        {
+            if (_config.Translation.NativeLanguage == value) return;
+            UpdateConfig(_config with { Translation = _config.Translation.WithNativeLanguage(value) });
+        }
+    }
+
+    public TargetLanguageChoice TargetLanguage
+    {
+        get => _config.Translation.EffectiveTargetChoice;
+        set
+        {
+            if (_config.Translation.EffectiveTargetChoice == value) return;
+            UpdateConfig(_config with { Translation = _config.Translation with { TargetLanguage = value } });
+        }
+    }
+
+    public string CustomTargetLanguage
+    {
+        get => _config.Translation.CustomTargetLanguage;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (_config.Translation.CustomTargetLanguage == next) return;
+            UpdateConfig(_config with { Translation = _config.Translation with { CustomTargetLanguage = next } });
+        }
+    }
+
+    public ResolvedTargetLanguage ResolvedTargetLanguage => _config.Translation.ResolvedTargetLanguage;
+    public string TargetLanguageDisplayName => ResolvedTargetLanguage.DisplayName;
+    public bool HasNonEmptyCustomTargetLanguage => _config.Translation.HasNonEmptyCustomTargetLanguage;
 
     public TranslationDirection Direction
     {
@@ -353,10 +390,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var sw = Stopwatch.StartNew();
         try
         {
+            var nativeLang = _config.Translation.NativeLanguage;
+            var targetLang = _config.Translation.ResolvedTargetLanguage;
+            var sampleInput = nativeLang == TranslationLanguage.English ? "Hello, connection test" : "你好，测试连接";
             var output = await _translator.TranslateAsync(
-                "你好，测试连接",
+                sampleInput,
                 new TranslationMode.Colloquial(),
-                TranslationDirection.ToEnglish,
+                _config.Translation.Direction,
+                nativeLang,
+                targetLang,
                 _config.Api);
             sw.Stop();
             ConnectionTestSuccess = true;
@@ -428,6 +470,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _onConfigChanged(next);
         OnPropertyChanged(nameof(InPlaceBinding));
         OnPropertyChanged(nameof(PopupBinding));
+        OnPropertyChanged(nameof(NativeLanguage));
+        OnPropertyChanged(nameof(TargetLanguage));
+        OnPropertyChanged(nameof(CustomTargetLanguage));
+        OnPropertyChanged(nameof(ResolvedTargetLanguage));
+        OnPropertyChanged(nameof(TargetLanguageDisplayName));
+        OnPropertyChanged(nameof(HasNonEmptyCustomTargetLanguage));
         OnPropertyChanged(nameof(Direction));
         OnPropertyChanged(nameof(ShowCardOnReadOnly));
         OnPropertyChanged(nameof(Appearance));

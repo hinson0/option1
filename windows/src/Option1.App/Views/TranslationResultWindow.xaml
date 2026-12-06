@@ -29,6 +29,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -41,33 +42,50 @@
                                FontWeight="Bold"
                                Foreground="{DynamicResource AccentInkBrush}"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
+                               Margin="0,0,7,0" />
 
                     <TextBlock x:Name="CardTitleText"
                                Grid.Column="1"
-                               Text="只读选区译文"
+                               Text="只读译文"
                                FontFamily="Microsoft YaHei UI, Segoe UI"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center"
-                               Margin="0,0,10,0" />
+                               Margin="0,0,8,0" />
 
-                    <ComboBox x:Name="StyleSelector"
-                              AutomationProperties.Name="切换风格重译"
+                    <ComboBox x:Name="TargetLanguageSelector"
+                              AutomationProperties.Name="临时切换目标语言重译"
                               Grid.Column="2"
                               Height="24"
+                              MaxWidth="96"
                               FontSize="11.5"
-                              Padding="8,2"
+                              Padding="7,2"
+                              Margin="0,0,6,0"
                               Background="{DynamicResource ControlRecessBrush}"
                               Foreground="{DynamicResource TextPrimaryBrush}"
                               BorderBrush="{DynamicResource BorderBrushSubtle}"
                               VerticalAlignment="Center"
-                              DropDownOpened="OnStyleDropDownOpened"
-                              DropDownClosed="OnStyleDropDownClosed"
+                              DropDownOpened="OnSelectorDropDownOpened"
+                              DropDownClosed="OnSelectorDropDownClosed"
+                              SelectionChanged="OnTargetLanguageSelectionChanged" />
+
+                    <ComboBox x:Name="StyleSelector"
+                              AutomationProperties.Name="切换风格重译"
+                              Grid.Column="3"
+                              Height="24"
+                              MaxWidth="82"
+                              FontSize="11.5"
+                              Padding="7,2"
+                              Background="{DynamicResource ControlRecessBrush}"
+                              Foreground="{DynamicResource TextPrimaryBrush}"
+                              BorderBrush="{DynamicResource BorderBrushSubtle}"
+                              VerticalAlignment="Center"
+                              DropDownOpened="OnSelectorDropDownOpened"
+                              DropDownClosed="OnSelectorDropDownClosed"
                               SelectionChanged="OnStyleSelectionChanged" />
 
-                    <Button Grid.Column="4"
+                    <Button Grid.Column="5"
                             Content="Esc"
                             FontFamily="Consolas, Segoe UI"
                             FontSize="11"

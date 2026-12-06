@@ -13,7 +13,9 @@ public static class PromptBuilder
     public static IReadOnlyList<PromptMessage> BuildMessages(
         string text,
         TranslationMode mode,
-        TranslationDirection direction = TranslationDirection.ToEnglish)
+        TranslationDirection direction = TranslationDirection.ToTarget,
+        TranslationLanguage nativeLanguage = TranslationLanguage.SimplifiedChinese,
+        ResolvedTargetLanguage? targetLanguage = null)
     {
         var defaultColloquial = PersonaPreset.Colloquial.DefaultInstruction();
         var styleInstruction = mode switch
@@ -27,34 +29,58 @@ public static class PromptBuilder
             _ => defaultColloquial
         };
 
-        var systemPrompt = direction switch
+        var resolvedTarget = targetLanguage ?? ResolvedTargetLanguage.English;
+        var targetPrompt = resolvedTarget.PromptName;
+        var nativePrompt = nativeLanguage.PromptName();
+
+        string systemPrompt;
+        if (direction == TranslationDirection.ToTarget)
         {
-            TranslationDirection.ToEnglish => $"""
-                You are a direct, high-accuracy English translator.
+            systemPrompt = $"""
+                You are a direct, high-accuracy translator specializing in {targetPrompt}.
+                Target language: {targetPrompt}
                 Target style:
                 {styleInstruction}
 
                 Rules:
-                1. Output ONLY the final English translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
+                1. Translate the input into natural, idiomatic {targetPrompt} matching the target style. Output ONLY the final translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
                 2. Preserve inline code, technical identifiers, variable names, file paths, URLs, numbers, and paragraph/line breaks accurately.
-                3. If the input is already in English, lightly polish it to match the target style without adding commentary.
+                3. If the input is already in {targetPrompt}, lightly polish it to match the target style without adding commentary.
                 {CleanupRule}
-                """,
-            TranslationDirection.Auto => $"""
-                You are a direct, high-accuracy bilingual translator between Chinese and English.
+                """;
+        }
+        else if (direction == TranslationDirection.Auto)
+        {
+            var detectionRule = resolvedTarget.IsCantonese && nativeLanguage.IsChineseStandard()
+                ? $"""
+                    1. Detect the dominant language / variety of the input:
+                       - If the input is written in standard Mandarin / Written Chinese (or mixed Mandarin and Cantonese), translate it into natural, idiomatic {targetPrompt} matching the target style.
+                       - Otherwise (if the input is primarily vernacular Cantonese or any non-Chinese language), translate it into natural, idiomatic {nativePrompt} matching the register and tone of the target style.
+                    """
+                : $"""
+                    1. Detect the dominant language of the input:
+                       - If the input is primarily {nativePrompt} (or mixed {nativePrompt} and {targetPrompt}), translate it into natural, idiomatic {targetPrompt} matching the target style.
+                       - Otherwise (if the input is primarily {targetPrompt} or any other language), translate it into natural, idiomatic {nativePrompt} matching the register and tone of the target style.
+                    """;
+
+            systemPrompt = $"""
+                You are a direct, high-accuracy bilingual translator between {nativePrompt} and {targetPrompt}.
+                Native language: {nativePrompt}
+                Target language: {targetPrompt}
                 Target style:
                 {styleInstruction}
 
                 Rules:
-                1. Detect the dominant language of the input:
-                   - If the input is primarily Chinese (or mixed Chinese-English), translate it into natural English matching the target style.
-                   - If the input is primarily English, translate it into natural, idiomatic Simplified Chinese matching the register and tone of the target style.
+                {detectionRule}
                 2. Output ONLY the final translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
                 3. Preserve inline code, technical identifiers, variable names, file paths, URLs, numbers, and paragraph/line breaks accurately.
                 {CleanupRule}
-                """,
-            _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
-        };
+                """;
+        }
+        else
+        {
+            throw new ArgumentOutOfRangeException(nameof(direction), direction, null);
+        }
 
         return
         [

@@ -16,6 +16,10 @@ public sealed record TranslationCardPayload(
     string ModelName,
     double ElapsedSeconds,
     TranslationDirection Direction,
+    TranslationLanguage NativeLanguage = TranslationLanguage.SimplifiedChinese,
+    TargetLanguageChoice? TargetLanguageChoice = null,
+    string CustomTargetLanguage = "",
+    ResolvedTargetLanguage? ResolvedTargetLanguage = null,
     TranslationPresentation Presentation = TranslationPresentation.Auto);
 
 public interface IResultCardPresenter
@@ -232,7 +236,8 @@ public sealed class TranslationCoordinator
             }
 
             // 4. Show non-activating progress feedback and call translation API
-            await _hud.ShowTranslatingAsync(mode.HudLabel, cancellationToken).ConfigureAwait(false);
+            var resolvedTarget = config.Translation.ResolvedTargetLanguage;
+            await _hud.ShowTranslatingAsync($"{resolvedTarget.DisplayName} · {mode.HudLabel}", cancellationToken).ConfigureAwait(false);
             if (!IsActive(runId) || cancellationToken.IsCancellationRequested) return;
 
             var sw = Stopwatch.StartNew();
@@ -243,6 +248,8 @@ public sealed class TranslationCoordinator
                     captured.Text,
                     mode,
                     config.Translation.Direction,
+                    config.Translation.NativeLanguage,
+                    resolvedTarget,
                     config.Api,
                     cancellationToken).ConfigureAwait(false);
             }
@@ -299,6 +306,10 @@ public sealed class TranslationCoordinator
                     string.IsNullOrEmpty(trimmedModel) ? ApiConfig.DefaultModel : trimmedModel,
                     sw.Elapsed.TotalSeconds,
                     config.Translation.Direction,
+                    config.Translation.NativeLanguage,
+                    config.Translation.EffectiveTargetChoice,
+                    config.Translation.CustomTargetLanguage,
+                    resolvedTarget,
                     Presentation: presentation);
 
                 if (IsActive(runId))

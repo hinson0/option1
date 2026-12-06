@@ -15,12 +15,16 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
     private string _sourceText = "";
     private string _translatedText = "";
     private TranslationDirection _direction = TranslationDirection.Auto;
+    private TranslationLanguage _nativeLanguage = TranslationLanguage.SimplifiedChinese;
+    private TargetLanguageChoice _selectedTargetChoice = new TargetLanguageChoice.Preset(TranslationLanguage.English);
+    private string _customTargetLanguage = "";
+    private ActivePersonaSelection _selectedStyle = new ActivePersonaSelection.Preset(PersonaPreset.Colloquial);
     private bool _suppressSelectionEvent;
-    private bool _isStyleDropDownOpen;
+    private int _openDropDownCount;
     private CancellationTokenSource? _retranslateCts;
     private nint _previousForegroundHwnd;
 
-    public Func<string, ActivePersonaSelection, TranslationDirection, CancellationToken, Task<(string Translated, double ElapsedSeconds, string ModelName)>>? RetranslateHandler { get; set; }
+    public Func<string, ActivePersonaSelection, TranslationDirection, TranslationLanguage, ResolvedTargetLanguage, CancellationToken, Task<(string Translated, double ElapsedSeconds, string ModelName)>>? RetranslateHandler { get; set; }
 
     public TranslationResultWindow(IClipboardManager clipboard)
     {
@@ -40,7 +44,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
     public Task ShowResultAsync(TranslationCardPayload payload, CancellationToken cancellationToken = default) =>
         Dispatcher.InvokeAsync(() =>
         {
-            _retranslateCts?.Cancel();
+            CancelRetranslation();
             _copyResetTimer.Stop();
 
             var fg = Win32Interop.GetForegroundWindow();
@@ -52,8 +56,11 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
             _sourceText = payload.SourceText;
             _translatedText = payload.TranslatedText;
             _direction = payload.Direction;
+            _nativeLanguage = payload.NativeLanguage;
+            _selectedTargetChoice = payload.TargetLanguageChoice ?? new TargetLanguageChoice.Preset(TranslationLanguage.English);
+            _customTargetLanguage = ResolvedTargetLanguage.SanitizeCustomName(payload.CustomTargetLanguage);
 
-            CardTitleText.Text = payload.Presentation == TranslationPresentation.ResultCard ? "浮窗对照译文" : "只读选区译文";
+            CardTitleText.Text = payload.Presentation == TranslationPresentation.ResultCard ? "浮窗对照" : "只读译文";
             HotkeyBadgeText.Text = payload.HotkeyDisplay;
             TranslatedTextBox.Text = payload.TranslatedText;
             TranslatedTextBox.Visibility = Visibility.Visible;
@@ -64,6 +71,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
             SetCopiedVisual(false);
             CopyButton.IsEnabled = !string.IsNullOrEmpty(payload.TranslatedText);
 
+            PopulateTargetLanguageItems();
             SelectComboForMode(payload.Mode);
             PositionNearCursorAndShow();
         }).Task;
@@ -91,6 +99,45 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
         _suppressSelectionEvent = false;
     }
 
+    private void PopulateTargetLanguageItems()
+    {
+        _suppressSelectionEvent = true;
+        TargetLanguageSelector.Items.Clear();
+
+        foreach (var language in TranslationLanguageExtensions.AllLanguages)
+        {
+            if (language == _nativeLanguage) continue;
+            TargetLanguageSelector.Items.Add(new ComboBoxItem
+            {
+                Content = language.DisplayName(),
+                Tag = new TargetLanguageChoice.Preset(language)
+            });
+        }
+
+        if (_customTargetLanguage.Length > 0)
+        {
+            TargetLanguageSelector.Items.Add(new ComboBoxItem
+            {
+                Content = _customTargetLanguage,
+                Tag = TargetLanguageChoice.Custom.Instance
+            });
+        }
+
+        var resolved = ResolvedTargetLanguage.Resolve(_selectedTargetChoice, _customTargetLanguage, _nativeLanguage);
+        var effectiveTag = resolved.Preset is { } preset
+            ? new TargetLanguageChoice.Preset(preset)
+            : resolved.Choice;
+        foreach (ComboBoxItem item in TargetLanguageSelector.Items)
+        {
+            if (Equals(item.Tag, effectiveTag))
+            {
+                TargetLanguageSelector.SelectedItem = item;
+                break;
+            }
+        }
+        _suppressSelectionEvent = false;
+    }
+
     private void SelectComboForMode(TranslationMode mode)
     {
         _suppressSelectionEvent = true;
@@ -104,6 +151,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
                 : ActivePersonaSelection.Custom.Instance,
             _ => ActivePersonaSelection.Custom.Instance
         };
+        _selectedStyle = target;
 
         foreach (ComboBoxItem item in StyleSelector.Items)
         {
@@ -131,22 +179,50 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
         Activate();
     }
 
+    private async void OnTargetLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressSelectionEvent || RetranslateHandler is null)
+        {
+            return;
+        }
+        if (TargetLanguageSelector.SelectedItem is not ComboBoxItem { Tag: TargetLanguageChoice choice })
+        {
+            return;
+        }
+        _selectedTargetChoice = choice;
+        await RetranslateCurrentAsync();
+    }
+
     private async void OnStyleSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSelectionEvent || RetranslateHandler is null)
         {
             return;
         }
-        if (StyleSelector.SelectedItem is not ComboBoxItem item || item.Tag is not ActivePersonaSelection selection)
+        if (StyleSelector.SelectedItem is not ComboBoxItem { Tag: ActivePersonaSelection selection })
         {
             return;
         }
+        _selectedStyle = selection;
+        await RetranslateCurrentAsync();
+    }
 
-        _retranslateCts?.Cancel();
+    private async Task RetranslateCurrentAsync()
+    {
+        if (RetranslateHandler is null) return;
+
+        CancelRetranslation();
         _retranslateCts = new CancellationTokenSource();
         var ct = _retranslateCts.Token;
 
-        LoadingText.Text = $"正在按「{item.Content}」重新翻译…";
+        var resolvedTarget = ResolvedTargetLanguage.Resolve(_selectedTargetChoice, _customTargetLanguage, _nativeLanguage);
+        var styleLabel = _selectedStyle switch
+        {
+            ActivePersonaSelection.Preset p => p.Value.DisplayName(),
+            _ => "自定义"
+        };
+
+        LoadingText.Text = $"正在按「{resolvedTarget.DisplayName} · {styleLabel}」重新翻译…";
         LoadingText.Visibility = Visibility.Visible;
         ErrorText.Visibility = Visibility.Collapsed;
         TranslatedTextBox.Visibility = Visibility.Collapsed;
@@ -155,7 +231,7 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
 
         try
         {
-            var (translated, elapsed, model) = await RetranslateHandler(_sourceText, selection, _direction, ct);
+            var (translated, elapsed, model) = await RetranslateHandler(_sourceText, _selectedStyle, _direction, _nativeLanguage, resolvedTarget, ct);
             if (ct.IsCancellationRequested) return;
 
             _translatedText = translated;
@@ -170,12 +246,14 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
         }
         catch (Option1Exception ex)
         {
+            if (ct.IsCancellationRequested) return;
             LoadingText.Visibility = Visibility.Collapsed;
             ErrorText.Text = ex.HudMessage;
             ErrorText.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
+            if (ct.IsCancellationRequested) return;
             LoadingText.Visibility = Visibility.Collapsed;
             ErrorText.Text = ex.Message;
             ErrorText.Visibility = Visibility.Visible;
@@ -248,20 +326,31 @@ public partial class TranslationResultWindow : Window, IResultCardPresenter
         }
     }
 
-    private void OnStyleDropDownOpened(object? sender, EventArgs e) => _isStyleDropDownOpen = true;
-    private void OnStyleDropDownClosed(object? sender, EventArgs e) => _isStyleDropDownOpen = false;
+    private void OnSelectorDropDownOpened(object? sender, EventArgs e) => _openDropDownCount++;
+    private void OnSelectorDropDownClosed(object? sender, EventArgs e) => _openDropDownCount = Math.Max(0, _openDropDownCount - 1);
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        if (!_isStyleDropDownOpen && IsVisible)
+        if (_openDropDownCount == 0 && IsVisible)
         {
             DismissInternal(restorePreviousFocus: false);
         }
     }
 
+    private void CancelRetranslation()
+    {
+        var previous = _retranslateCts;
+        _retranslateCts = null;
+        if (previous is null) return;
+        using (previous)
+        {
+            previous.Cancel();
+        }
+    }
+
     private void DismissInternal(bool restorePreviousFocus)
     {
-        _retranslateCts?.Cancel();
+        CancelRetranslation();
         _copyResetTimer.Stop();
         if (IsVisible)
         {

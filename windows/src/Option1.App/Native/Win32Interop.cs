@@ -70,6 +70,8 @@ internal static class Win32Interop
     public const uint MfSeparator = 0x00000800;
     public const uint MfGrayed = 0x00000001;
     public const uint MfDisabled = 0x00000002;
+    public const uint MfChecked = 0x00000008;
+    public const uint MfPopup = 0x00000010;
     public const uint MiimBitmap = 0x00000080;
 
     public const uint BiRgb = 0;

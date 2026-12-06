@@ -84,7 +84,7 @@ public sealed class TranslationClientTests
 
         var cfg = new ApiConfig("sk-test", ApiConfig.DefaultBaseUrl, ApiConfig.DefaultModel);
         var apiEx = await Assert.ThrowsAsync<Option1Exception>(() =>
-            client.TranslateAsync("hi", new TranslationMode.Persona("书面", "Formal"), TranslationDirection.ToEnglish, cfg));
+            client.TranslateAsync("hi", new TranslationMode.Persona("书面", "Formal"), TranslationDirection.ToTarget, cfg));
         Assert.Equal(Option1ErrorKind.ApiError, apiEx.Kind);
         Assert.Equal(401, apiEx.StatusCode);
         Assert.Equal("Invalid API key", apiEx.Detail);

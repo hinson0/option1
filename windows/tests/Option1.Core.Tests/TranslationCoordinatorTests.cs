@@ -31,7 +31,7 @@ public sealed class TranslationCoordinatorTests
         Assert.Equal(1, clipboard.RestoreCalls);
         Assert.Equal("original-clip", clipboard.CurrentValue);
         Assert.Empty(card.ShownPayloads);
-        Assert.Equal(["口语"], hud.TranslatingLabels);
+        Assert.Equal(["英语 · 口语"], hud.TranslatingLabels);
         Assert.True(hud.HiddenCount >= 1);
         Assert.Empty(hud.Errors);
     }
@@ -184,7 +184,7 @@ public sealed class TranslationCoordinatorTests
         Assert.Equal("original-clip", clipboard.CurrentValue);
         Assert.Empty(clipboard.WrittenStrings);
         Assert.Equal(0, interactor.PasteCount);
-        Assert.Equal(["口语"], hud.TranslatingLabels);
+        Assert.Equal(["英语 · 口语"], hud.TranslatingLabels);
         Assert.Equal(1, hud.HiddenCount);
         Assert.Empty(hud.Errors);
     }
@@ -279,6 +279,37 @@ public sealed class TranslationCoordinatorTests
         Assert.Contains("目标窗口为管理员权限，无法自动替换", hud.Errors);
     }
 
+    [Fact]
+    public async Task CantoneseTargetPropagatesToHudTranslatorAndCardPayload()
+    {
+        var interactor = new FakeTextInteractor
+        {
+            FocusIdentity = (100, 1000),
+            Captured = new CapturedText("这个需求改完我马上发你", FromSelection: true, IsEditableTarget: true)
+        };
+        var clipboard = new FakeClipboardManager("orig");
+        var translator = new FakeTranslator(_ => Task.FromResult("呢个需求改完我即刻发畀你。"));
+        var hud = new FakeHudPresenter();
+        var card = new FakeResultCardPresenter();
+
+        var config = ConfigWithKey() with
+        {
+            Translation = TranslationBehaviorConfig.Default with
+            {
+                TargetLanguage = new TargetLanguageChoice.Preset(TranslationLanguage.Cantonese)
+            }
+        };
+
+        var coordinator = new TranslationCoordinator(interactor, clipboard, translator, hud, card);
+        await coordinator.TriggerAsync(config.Persona.ResolvedPopupMode, config, presentation: TranslationPresentation.ResultCard);
+
+        Assert.Equal(["粤语 · 书面"], hud.TranslatingLabels);
+        Assert.Equal(TranslationLanguage.Cantonese, translator.LastTargetLanguage?.Preset);
+        var payload = Assert.Single(card.ShownPayloads);
+        Assert.Equal(new TargetLanguageChoice.Preset(TranslationLanguage.Cantonese), payload.TargetLanguageChoice);
+        Assert.Equal("粤语", payload.ResolvedTargetLanguage?.DisplayName);
+    }
+
     private sealed class FakeTextInteractor : ITextInteractor
     {
         public (nint WindowHandle, int ProcessId)? FocusIdentity { get; set; }
@@ -344,6 +375,8 @@ public sealed class TranslationCoordinatorTests
     private sealed class FakeTranslator : ITranslator
     {
         private readonly Func<CancellationToken, Task<string>> _handler;
+        public TranslationLanguage? LastNativeLanguage { get; private set; }
+        public ResolvedTargetLanguage? LastTargetLanguage { get; private set; }
 
         public FakeTranslator(Func<CancellationToken, Task<string>> handler)
         {
@@ -354,8 +387,15 @@ public sealed class TranslationCoordinatorTests
             string text,
             TranslationMode mode,
             TranslationDirection direction,
+            TranslationLanguage nativeLanguage,
+            ResolvedTargetLanguage targetLanguage,
             ApiConfig config,
-            CancellationToken cancellationToken = default) => _handler(cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            LastNativeLanguage = nativeLanguage;
+            LastTargetLanguage = targetLanguage;
+            return _handler(cancellationToken);
+        }
     }
 
     private sealed class FakeHudPresenter : IHudPresenter

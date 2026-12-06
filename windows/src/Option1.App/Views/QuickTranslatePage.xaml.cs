@@ -15,9 +15,6 @@ public partial class QuickTranslatePage : UserControl
     {
         InitializeComponent();
 
-        DirectionCombo.Items.Add(new ComboBoxItem { Content = TranslationDirection.Auto.DisplayName(), Tag = TranslationDirection.Auto });
-        DirectionCombo.Items.Add(new ComboBoxItem { Content = TranslationDirection.ToEnglish.DisplayName(), Tag = TranslationDirection.ToEnglish });
-
         var styles = new List<KeyValuePair<ActivePersonaSelection, string>>();
         foreach (var preset in PersonaPresetExtensions.AllPresets)
         {
@@ -69,14 +66,12 @@ public partial class QuickTranslatePage : UserControl
         ReadOnlyCardSubtitle.Text = $"仅控制 {_vm.InPlaceBinding.CompactDisplayString} 在网页、PDF 等只读区域的自动弹卡。{_vm.PopupBinding.CompactDisplayString} 始终触发浮窗对照。";
         ReadOnlyCardToggle.IsChecked = _vm.ShowCardOnReadOnly;
 
-        foreach (ComboBoxItem item in DirectionCombo.Items)
-        {
-            if (item.Tag is TranslationDirection d && d == _vm.Direction)
-            {
-                DirectionCombo.SelectedItem = item;
-                break;
-            }
-        }
+        var translation = _vm.Config.Translation;
+        var pairText = translation.Direction == TranslationDirection.Auto
+            ? $"{translation.NativeLanguage.DisplayName()} ↔ {translation.ResolvedTargetLanguage.DisplayName}"
+            : $"任意语言 → {translation.ResolvedTargetLanguage.DisplayName}";
+        CurrentLanguageSummaryText.Text =
+            $"当前翻译语言：{pairText}（{_vm.InPlaceBinding.CompactDisplayString} 与 {_vm.PopupBinding.CompactDisplayString} 共用）";
 
         if (_vm.HasHotkeyError)
         {
@@ -91,12 +86,11 @@ public partial class QuickTranslatePage : UserControl
         _syncing = false;
     }
 
-    private void OnDirectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnOpenLanguagesTabClick(object sender, RoutedEventArgs e)
     {
-        if (_syncing || _vm is null) return;
-        if (DirectionCombo.SelectedItem is ComboBoxItem { Tag: TranslationDirection dir })
+        if (_vm is not null)
         {
-            _vm.Direction = dir;
+            _vm.SelectedTab = SettingsTab.Languages;
         }
     }
 

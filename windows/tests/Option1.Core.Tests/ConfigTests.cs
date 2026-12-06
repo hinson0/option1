@@ -38,9 +38,13 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(HotkeyModifiers.Control, cfg.Hotkeys.Popup.Modifiers);
         Assert.Equal(TranslationDirection.Auto, cfg.Translation.Direction);
         Assert.True(cfg.Translation.ShowCardOnReadOnly);
+        Assert.Equal(TranslationLanguage.SimplifiedChinese, cfg.Translation.NativeLanguage);
+        Assert.Equal(new TargetLanguageChoice.Preset(TranslationLanguage.English), cfg.Translation.EffectiveTargetChoice);
+        Assert.Equal("", cfg.Translation.CustomTargetLanguage);
         Assert.Equal(AppAppearance.Dark, cfg.Ui.Appearance);
         Assert.Equal(TrayClickAction.OpenMainWindow, cfg.Ui.TrayClickAction);
         Assert.Equal(HudPosition.BottomCenter, cfg.Ui.HudPosition);
+        Assert.True(cfg.Ui.ShowMenuBarLanguageBadge);
         Assert.True(cfg.Update.AutoCheckEnabled);
         Assert.Null(cfg.Update.LastCheckUtc);
         Assert.Null(cfg.Update.LastAttemptUtc);
@@ -85,8 +89,13 @@ public sealed class ConfigTests : IDisposable
                 CustomText = "Translate like a release note"
             },
             Hotkeys = new HotkeyConfig(new HotkeyBinding(0x41, HotkeyModifiers.Alt), new HotkeyBinding(0x42, HotkeyModifiers.Shift)),
-            Translation = new TranslationBehaviorConfig(TranslationDirection.ToEnglish, false),
-            Ui = new UiConfig(AppAppearance.Light, TrayClickAction.OpenMainWindow, HudPosition.NearCursor),
+            Translation = new TranslationBehaviorConfig(
+                TranslationDirection.ToTarget,
+                false,
+                TranslationLanguage.SimplifiedChinese,
+                new TargetLanguageChoice.Preset(TranslationLanguage.Cantonese),
+                "四川话"),
+            Ui = new UiConfig(AppAppearance.Light, TrayClickAction.OpenMainWindow, HudPosition.NearCursor, false),
             Update = new UpdateConfig(false, checkedAt, attemptedAt)
         };
 
@@ -235,5 +244,64 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(formal, reset.InPlaceSelection);
         Assert.Equal(custom, reset.PopupSelection);
         Assert.Equal(reset.ResolvedColloquialMode, reset.WithEditorText("   ", custom).ResolvedPopupMode);
+    }
+
+    [Fact]
+    public void LegacyToEnglishDirectionMigratesAndNativeLanguageSwapsOnConflict()
+    {
+        var loaded = LoadJson("""
+            { "translation": { "direction": "toEnglish", "showCardOnReadOnly": false } }
+            """).Translation;
+
+        Assert.Equal(TranslationDirection.ToTarget, loaded.Direction);
+        Assert.False(loaded.ShowCardOnReadOnly);
+        Assert.Equal(TranslationLanguage.SimplifiedChinese, loaded.NativeLanguage);
+        Assert.Equal(new TargetLanguageChoice.Preset(TranslationLanguage.English), loaded.EffectiveTargetChoice);
+
+        var cantonese = loaded with { TargetLanguage = new TargetLanguageChoice.Preset(TranslationLanguage.Cantonese) };
+        var swapped = cantonese.WithNativeLanguage(TranslationLanguage.Cantonese);
+        Assert.Equal(TranslationLanguage.Cantonese, swapped.NativeLanguage);
+        Assert.Equal(new TargetLanguageChoice.Preset(TranslationLanguage.SimplifiedChinese), swapped.EffectiveTargetChoice);
+
+        var emptyCustom = loaded with { TargetLanguage = TargetLanguageChoice.Custom.Instance, CustomTargetLanguage = "   " };
+        Assert.True(emptyCustom.ResolvedTargetLanguage.IsCustomFallback);
+        Assert.Equal(TranslationLanguage.English, emptyCustom.ResolvedTargetLanguage.Preset);
+    }
+
+    [Theory]
+    [InlineData("""{"nativeLanguage":"english"}""", TranslationLanguage.English, TranslationLanguage.SimplifiedChinese)]
+    [InlineData("""{"nativeLanguage":"english","targetLanguage":"english"}""", TranslationLanguage.English, TranslationLanguage.SimplifiedChinese)]
+    [InlineData("""{"nativeLanguage":"german","targetLanguage":"german"}""", TranslationLanguage.German, TranslationLanguage.English)]
+    public void DecodedTargetAvoidsNativeLanguage(string json, TranslationLanguage native, TranslationLanguage target)
+    {
+        var config = LoadJson("""{"translation":""" + json + "}").Translation;
+        Assert.Equal(new TargetLanguageChoice.Preset(target), config.TargetLanguage);
+        Assert.Equal(native, config.NativeLanguage);
+        var available = TranslationLanguageExtensions.AllLanguages.Where(l => l != native);
+        Assert.Equal(available.Where(l => l.IsQuickDefault()), config.QuickTargetLanguages);
+        Assert.Equal(available.Where(l => !l.IsQuickDefault()), config.MoreTargetLanguages);
+    }
+
+    [Fact]
+    public void CustomNameCleansControlsAndLimitsWholeCharacters()
+    {
+        var target = ResolvedTargetLanguage.Resolve(TargetLanguageChoice.Custom.Instance,
+            " \tA\0\r\n  B" + new string('语', 16) + "👩‍💻X", TranslationLanguage.English);
+        Assert.Equal("A B" + new string('语', 16) + "👩‍💻", target.DisplayName);
+        Assert.Equal(target.DisplayName, target.PromptName);
+        var blank = ResolvedTargetLanguage.Resolve(TargetLanguageChoice.Custom.Instance, "\a\n", TranslationLanguage.English);
+        Assert.True(blank.IsCustomFallback);
+        Assert.Equal(TranslationLanguage.SimplifiedChinese, blank.Preset);
+    }
+
+    [Theory]
+    [InlineData(" ", "EN")]
+    [InlineData("?!", "?!")]
+    [InlineData("-t1", "T1")]
+    [InlineData("四川话", "四川")]
+    [InlineData("文👩‍💻语", "文👩‍💻")]
+    public void CustomShortLabelUsesTwoWholeCharacters(string name, string expected)
+    {
+        Assert.Equal(expected, ResolvedTargetLanguage.MakeCustomShortLabel(name));
     }
 }

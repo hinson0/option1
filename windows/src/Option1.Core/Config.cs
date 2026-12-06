@@ -231,35 +231,141 @@ public sealed record PersonaConfig(
     };
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter<TranslationDirection>))]
+[JsonConverter(typeof(TranslationDirectionJsonConverter))]
 public enum TranslationDirection
 {
-    [JsonStringEnumMemberName("auto")]
     Auto,
-    [JsonStringEnumMemberName("toEnglish")]
-    ToEnglish
+    ToTarget
+}
+
+internal sealed class TranslationDirectionJsonConverter : JsonConverter<TranslationDirection>
+{
+    public override TranslationDirection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            return TranslationDirection.Auto;
+        }
+        return reader.GetString() switch
+        {
+            "auto" => TranslationDirection.Auto,
+            "toTarget" or "toEnglish" => TranslationDirection.ToTarget,
+            _ => TranslationDirection.Auto
+        };
+    }
+
+    public override void Write(Utf8JsonWriter writer, TranslationDirection value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(value == TranslationDirection.ToTarget ? "toTarget" : "auto");
+    }
+}
+
+internal sealed class TranslationLanguageJsonConverter : JsonConverter<TranslationLanguage>
+{
+    public override TranslationLanguage Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            return TranslationLanguage.SimplifiedChinese;
+        }
+        return TranslationLanguageExtensions.FromRawValue(reader.GetString()) ?? TranslationLanguage.SimplifiedChinese;
+    }
+
+    public override void Write(Utf8JsonWriter writer, TranslationLanguage value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(value.RawValue());
+    }
+}
+
+internal sealed class TargetLanguageChoiceJsonConverter : JsonConverter<TargetLanguageChoice>
+{
+    public override TargetLanguageChoice Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            return new TargetLanguageChoice.Preset(TranslationLanguage.English);
+        }
+        return TargetLanguageChoice.FromRawValue(reader.GetString());
+    }
+
+    public override void Write(Utf8JsonWriter writer, TargetLanguageChoice value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(value.RawValue);
+    }
 }
 
 public static class TranslationDirectionExtensions
 {
     public static string DisplayName(this TranslationDirection direction) => direction switch
     {
-        TranslationDirection.Auto => "自动中英互译",
-        TranslationDirection.ToEnglish => "固定译为英文",
-        _ => "自动中英互译"
+        TranslationDirection.Auto => "双向自动互译",
+        TranslationDirection.ToTarget => "固定译为目标语言",
+        _ => "双向自动互译"
     };
 }
 
 public sealed record TranslationBehaviorConfig(
     [property: JsonPropertyName("direction")] TranslationDirection Direction,
-    [property: JsonPropertyName("showCardOnReadOnly")] bool ShowCardOnReadOnly)
+    [property: JsonPropertyName("showCardOnReadOnly")] bool ShowCardOnReadOnly,
+    [property: JsonPropertyName("nativeLanguage"), JsonConverter(typeof(TranslationLanguageJsonConverter))] TranslationLanguage NativeLanguage = TranslationLanguage.SimplifiedChinese,
+    [property: JsonPropertyName("targetLanguage"), JsonConverter(typeof(TargetLanguageChoiceJsonConverter))] TargetLanguageChoice? TargetLanguage = null,
+    [property: JsonPropertyName("customTargetLanguage")] string CustomTargetLanguage = "")
 {
+    public TargetLanguageChoice EffectiveTargetChoice =>
+        TargetLanguage ?? new TargetLanguageChoice.Preset(TranslationLanguage.English);
+
     public TranslationBehaviorConfig()
-        : this(TranslationDirection.Auto, true)
+        : this(
+            TranslationDirection.Auto,
+            true,
+            TranslationLanguage.SimplifiedChinese,
+            new TargetLanguageChoice.Preset(TranslationLanguage.English),
+            "")
     {
     }
 
     public static TranslationBehaviorConfig Default { get; } = new();
+
+    [JsonIgnore]
+    public ResolvedTargetLanguage ResolvedTargetLanguage =>
+        ResolvedTargetLanguage.Resolve(EffectiveTargetChoice, CustomTargetLanguage, NativeLanguage);
+
+    public ResolvedTargetLanguage ResolveTargetLanguage(TargetLanguageChoice overrideChoice) =>
+        ResolvedTargetLanguage.Resolve(overrideChoice, CustomTargetLanguage, NativeLanguage);
+
+    [JsonIgnore]
+    public IReadOnlyList<TranslationLanguage> AvailableTargetLanguages =>
+        TranslationLanguageExtensions.AllLanguages.Where(l => l != NativeLanguage).ToList();
+
+    [JsonIgnore]
+    public IReadOnlyList<TranslationLanguage> QuickTargetLanguages =>
+        AvailableTargetLanguages.Where(l => l.IsQuickDefault()).ToList();
+
+    [JsonIgnore]
+    public IReadOnlyList<TranslationLanguage> MoreTargetLanguages =>
+        AvailableTargetLanguages.Where(l => !l.IsQuickDefault()).ToList();
+
+    [JsonIgnore]
+    public bool HasNonEmptyCustomTargetLanguage =>
+        ResolvedTargetLanguage.SanitizeCustomName(CustomTargetLanguage).Length > 0;
+
+    public TranslationBehaviorConfig WithNativeLanguage(TranslationLanguage newNative)
+    {
+        var previousNative = NativeLanguage;
+        var nextTarget = EffectiveTargetChoice;
+        if (nextTarget is TargetLanguageChoice.Preset p && p.Value == newNative)
+        {
+            nextTarget = new TargetLanguageChoice.Preset(
+                previousNative == newNative
+                    ? TranslationLanguageExtensions.FallbackTargetAvoiding(newNative)
+                    : previousNative);
+        }
+        return this with
+        {
+            NativeLanguage = newNative,
+            TargetLanguage = nextTarget
+        };
+    }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<AppAppearance>))]
@@ -325,10 +431,11 @@ public static class HudPositionExtensions
 public sealed record UiConfig(
     [property: JsonPropertyName("appearance")] AppAppearance Appearance,
     [property: JsonPropertyName("menuBarClickAction")] TrayClickAction TrayClickAction,
-    [property: JsonPropertyName("hudPosition")] HudPosition HudPosition)
+    [property: JsonPropertyName("hudPosition")] HudPosition HudPosition,
+    [property: JsonPropertyName("showMenuBarLanguageBadge")] bool ShowMenuBarLanguageBadge = true)
 {
     public UiConfig()
-        : this(AppAppearance.Dark, TrayClickAction.OpenMainWindow, HudPosition.BottomCenter)
+        : this(AppAppearance.Dark, TrayClickAction.OpenMainWindow, HudPosition.BottomCenter, true)
     {
     }
 
@@ -455,7 +562,28 @@ public sealed class ConfigStore
             DecodeHotkey(hasInPlace ? rawHotkeys.InPlace : rawHotkeys.Colloquial, HotkeyBinding.DefaultInPlace),
             DecodeHotkey(hasInPlace ? rawHotkeys.Popup : rawHotkeys.Persona, HotkeyBinding.DefaultPopup));
 
-        var translation = TryDeserialize(root, "translation", TranslationBehaviorConfig.Default);
+        var rawTranslation = TryDeserialize(root, "translation", new RawTranslationConfig());
+        var nativeLanguage = rawTranslation.NativeLanguage.ValueKind == JsonValueKind.String
+            ? TranslationLanguageExtensions.FromRawValue(rawTranslation.NativeLanguage.GetString()) ?? TranslationLanguage.SimplifiedChinese
+            : TranslationLanguage.SimplifiedChinese;
+        var targetLanguage = TargetLanguageChoice.FromRawValue(rawTranslation.TargetLanguage.ValueKind == JsonValueKind.String
+            ? rawTranslation.TargetLanguage.GetString()
+            : null);
+        if (targetLanguage is TargetLanguageChoice.Preset preset && preset.Value == nativeLanguage)
+        {
+            targetLanguage = new TargetLanguageChoice.Preset(TranslationLanguageExtensions.FallbackTargetAvoiding(nativeLanguage));
+        }
+        var translation = new TranslationBehaviorConfig(
+            DecodeDirection(rawTranslation.Direction),
+            rawTranslation.ShowCardOnReadOnly.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? rawTranslation.ShowCardOnReadOnly.GetBoolean()
+                : TranslationBehaviorConfig.Default.ShowCardOnReadOnly,
+            nativeLanguage,
+            targetLanguage,
+            ResolvedTargetLanguage.SanitizeCustomName(rawTranslation.CustomTargetLanguage.ValueKind == JsonValueKind.String
+                ? rawTranslation.CustomTargetLanguage.GetString()
+                : null));
+
         var ui = TryDeserialize(root, "ui", UiConfig.Default);
         if (!Enum.IsDefined(ui.TrayClickAction))
         {
@@ -479,6 +607,26 @@ public sealed class ConfigStore
         JsonElement Colloquial = default,
         JsonElement Persona = default,
         JsonElement Popup = default);
+
+    private sealed record RawTranslationConfig(
+        JsonElement Direction = default,
+        JsonElement ShowCardOnReadOnly = default,
+        JsonElement NativeLanguage = default,
+        JsonElement TargetLanguage = default,
+        JsonElement CustomTargetLanguage = default);
+
+    private static TranslationDirection DecodeDirection(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            return TranslationDirection.Auto;
+        }
+        return element.GetString() switch
+        {
+            "toTarget" or "toEnglish" => TranslationDirection.ToTarget,
+            _ => TranslationDirection.Auto
+        };
+    }
 
     private static HotkeyBinding DecodeHotkey(JsonElement rawBinding, HotkeyBinding fallback) =>
         TryDeserialize<HotkeyBinding?>(rawBinding, null) is { } binding && binding.Validate() is null

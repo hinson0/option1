@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using Option1.App.Native;
+using Option1.Core;
 
 namespace Option1.App.Services;
 
@@ -12,6 +13,8 @@ internal sealed class TrayIconManager : IDisposable
     private const uint MenuStatusInPlace = 1003;
     private const uint MenuStatusPopup = 1004;
     private const uint MenuQuit = 1005;
+    private const uint MenuLanguageHeader = 1006;
+    private const uint MenuLanguageBase = 2000;
 
     private readonly NativeMessageWindow _messageWindow;
     private nint _hIcon;
@@ -20,11 +23,13 @@ internal sealed class TrayIconManager : IDisposable
     private string _inPlaceStyleLabel = "口语化";
     private string _popupDisplay = "Ctrl+2";
     private string _popupStyleLabel = "书面";
+    private TranslationBehaviorConfig _translationConfig = TranslationBehaviorConfig.Default;
     private string? _availableUpdateTag;
     private bool _isBusy;
 
     public event Action? OpenMainWindowRequested;
     public event Action? OpenUpdateSectionRequested;
+    public event Action<TargetLanguageChoice>? TargetLanguageSelected;
     public event Action? QuitRequested;
 
     public Func<bool> PreferOpenMainOnLeftClick { get; set; } = () => false;
@@ -40,12 +45,20 @@ internal sealed class TrayIconManager : IDisposable
         RegisterTrayIcon();
     }
 
-    public void UpdateState(string inPlaceHotkey, string inPlaceStyleLabel, string popupHotkey, string popupStyleLabel, string? availableUpdateTag, bool isBusy)
+    public void UpdateState(
+        string inPlaceHotkey,
+        string inPlaceStyleLabel,
+        string popupHotkey,
+        string popupStyleLabel,
+        TranslationBehaviorConfig translationConfig,
+        string? availableUpdateTag,
+        bool isBusy)
     {
         _inPlaceDisplay = inPlaceHotkey;
         _inPlaceStyleLabel = inPlaceStyleLabel;
         _popupDisplay = popupHotkey;
         _popupStyleLabel = popupStyleLabel;
+        _translationConfig = translationConfig;
         _availableUpdateTag = availableUpdateTag;
         _isBusy = isBusy;
         RefreshTooltip();
@@ -97,9 +110,10 @@ internal sealed class TrayIconManager : IDisposable
 
     private string BuildTooltipText()
     {
+        var targetLabel = _translationConfig.ResolvedTargetLanguage.DisplayName;
         var baseTip = _isBusy
-            ? "option1 · 正在翻译…"
-            : $"option1 · {_inPlaceDisplay} ({_inPlaceStyleLabel}) / 浮窗 {_popupDisplay} ({_popupStyleLabel})";
+            ? $"option1 · 正在翻译（{targetLabel}）…"
+            : $"option1 · {targetLabel} · {_inPlaceDisplay} ({_inPlaceStyleLabel}) / 浮窗 {_popupDisplay} ({_popupStyleLabel})";
         return baseTip.Length > 120 ? baseTip[..120] : baseTip;
     }
 
@@ -116,6 +130,10 @@ internal sealed class TrayIconManager : IDisposable
         if (menu == 0) return;
 
         nint greenDotBitmap = 0;
+        nint moreMenu = 0;
+        var languageCommands = new Dictionary<uint, TargetLanguageChoice>();
+        uint nextLangCmd = MenuLanguageBase;
+
         try
         {
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString, MenuOpenMain, "打开 option1 设置…");
@@ -135,6 +153,63 @@ internal sealed class TrayIconManager : IDisposable
                 }
             }
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
+
+            var resolved = _translationConfig.ResolvedTargetLanguage;
+            var activeChoice = _translationConfig.EffectiveTargetChoice;
+            Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuLanguageHeader, $"目标语言（当前：{resolved.DisplayName}）");
+
+            var quickLanguages = _translationConfig.QuickTargetLanguages;
+            foreach (var lang in quickLanguages)
+            {
+                var choice = new TargetLanguageChoice.Preset(lang);
+                var cmdId = nextLangCmd++;
+                languageCommands[cmdId] = choice;
+                var flags = Win32Interop.MfString | (Equals(activeChoice, choice) ? Win32Interop.MfChecked : 0u);
+                Win32Interop.AppendMenuW(menu, flags, cmdId, lang.DisplayName());
+            }
+
+            if (activeChoice is TargetLanguageChoice.Preset activePreset && !quickLanguages.Contains(activePreset.Value))
+            {
+                var cmdId = nextLangCmd++;
+                languageCommands[cmdId] = activeChoice;
+                Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfChecked, cmdId, activePreset.Value.DisplayName());
+            }
+            else if (activeChoice is TargetLanguageChoice.Custom)
+            {
+                var cmdId = nextLangCmd++;
+                languageCommands[cmdId] = TargetLanguageChoice.Custom.Instance;
+                var customLabel = _translationConfig.HasNonEmptyCustomTargetLanguage
+                    ? $"自定义：{resolved.DisplayName}"
+                    : "自定义（未填写）";
+                Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfChecked, cmdId, customLabel);
+            }
+
+            moreMenu = Win32Interop.CreatePopupMenu();
+            if (moreMenu != 0)
+            {
+                foreach (var lang in _translationConfig.MoreTargetLanguages)
+                {
+                    var choice = new TargetLanguageChoice.Preset(lang);
+                    var cmdId = nextLangCmd++;
+                    languageCommands[cmdId] = choice;
+                    var flags = Win32Interop.MfString | (Equals(activeChoice, choice) ? Win32Interop.MfChecked : 0u);
+                    Win32Interop.AppendMenuW(moreMenu, flags, cmdId, lang.DisplayName());
+                }
+                Win32Interop.AppendMenuW(moreMenu, Win32Interop.MfSeparator, 0, null);
+                var customCmdId = nextLangCmd++;
+                languageCommands[customCmdId] = TargetLanguageChoice.Custom.Instance;
+                var customSubLabel = _translationConfig.HasNonEmptyCustomTargetLanguage
+                    ? $"自定义（{ResolvedTargetLanguage.SanitizeCustomName(_translationConfig.CustomTargetLanguage)}）"
+                    : "自定义…";
+                var customFlags = Win32Interop.MfString | (activeChoice is TargetLanguageChoice.Custom ? Win32Interop.MfChecked : 0u);
+                Win32Interop.AppendMenuW(moreMenu, customFlags, customCmdId, customSubLabel);
+                if (Win32Interop.AppendMenuW(menu, Win32Interop.MfPopup, (nuint)moreMenu, "更多语言…"))
+                {
+                    moreMenu = 0; // The parent menu now owns the submenu.
+                }
+            }
+
+            Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusInPlace, $"原地翻译（{_inPlaceStyleLabel}）\t{_inPlaceDisplay}");
             Win32Interop.AppendMenuW(menu, Win32Interop.MfString | Win32Interop.MfGrayed, MenuStatusPopup, $"浮窗对照（{_popupStyleLabel}）\t{_popupDisplay}");
             Win32Interop.AppendMenuW(menu, Win32Interop.MfSeparator, 0, null);
@@ -151,21 +226,30 @@ internal sealed class TrayIconManager : IDisposable
                 0);
             Win32Interop.PostMessageW(_messageWindow.Handle, 0, 0, 0);
 
-            switch ((uint)cmd)
+            var selectedCmd = (uint)cmd;
+            if (languageCommands.TryGetValue(selectedCmd, out var chosenLanguage))
             {
-                case MenuOpenMain:
-                    OpenMainWindowRequested?.Invoke();
-                    break;
-                case MenuUpdateAvailable:
-                    OpenUpdateSectionRequested?.Invoke();
-                    break;
-                case MenuQuit:
-                    QuitRequested?.Invoke();
-                    break;
+                TargetLanguageSelected?.Invoke(chosenLanguage);
+            }
+            else
+            {
+                switch (selectedCmd)
+                {
+                    case MenuOpenMain:
+                        OpenMainWindowRequested?.Invoke();
+                        break;
+                    case MenuUpdateAvailable:
+                        OpenUpdateSectionRequested?.Invoke();
+                        break;
+                    case MenuQuit:
+                        QuitRequested?.Invoke();
+                        break;
+                }
             }
         }
         finally
         {
+            if (moreMenu != 0) Win32Interop.DestroyMenu(moreMenu);
             Win32Interop.DestroyMenu(menu);
             if (greenDotBitmap != 0)
             {
