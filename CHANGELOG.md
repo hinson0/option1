@@ -2,6 +2,16 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.5.2] - 2026-12-07
+
+### Fixed
+- **Prevent style prompts from overriding the active target language (macOS & Windows)**:
+  - Enforced strict output-language priority in `PromptBuilder` across both `auto` and `toTarget` directions so legacy or user-edited style instructions mentioning another language (such as English examples in customized presets) only guide tone/register and never hijack output into a third language.
+  - Explicitly instructed the model to interpret custom targets as a target language, regional dialect, or writing style (e.g. `四川话`, `四川`, `江西抚州话`) and never reply with clarifying questions on short fragments.
+- **Protect CJK IME composition in the custom target language field (macOS & Windows)**:
+  - Decoupled live draft text from sanitized config writes in macOS **翻译语言** (`LanguagesTabView`) and skipped overwriting focused input on Windows (`LanguagesPage`), normalizing cleanly on submit/blur so Chinese pinyin input is never interrupted mid-word.
+  - Made `Option1Theme.applyApplicationAppearance` idempotent on macOS so editing settings no longer resets `NSApp.appearance` on every keystroke.
+
 ## [2.5.1] - 2026-12-06
 
 ### Fixed
