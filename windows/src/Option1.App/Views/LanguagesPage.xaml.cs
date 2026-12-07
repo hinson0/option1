@@ -103,7 +103,7 @@ public partial class LanguagesPage : UserControl
 
         var isCustomSelected = translation.EffectiveTargetChoice is TargetLanguageChoice.Custom;
         CustomLanguagePanel.Visibility = isCustomSelected ? Visibility.Visible : Visibility.Collapsed;
-        if (CustomLanguageTextBox.Text != translation.CustomTargetLanguage)
+        if (!CustomLanguageTextBox.IsKeyboardFocusWithin && CustomLanguageTextBox.Text != translation.CustomTargetLanguage)
         {
             CustomLanguageTextBox.Text = translation.CustomTargetLanguage;
         }
@@ -242,6 +242,19 @@ public partial class LanguagesPage : UserControl
     {
         if (_syncing || _vm is null) return;
         _vm.CustomTargetLanguage = CustomLanguageTextBox.Text;
+    }
+
+    private void OnCustomLanguageLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_vm is null) return;
+        _vm.CustomTargetLanguage = CustomLanguageTextBox.Text;
+        var normalized = _vm.CustomTargetLanguage;
+        if (CustomLanguageTextBox.Text != normalized)
+        {
+            _syncing = true;
+            CustomLanguageTextBox.Text = normalized;
+            _syncing = false;
+        }
     }
 
     private void OnNativeLanguageChanged(object sender, SelectionChangedEventArgs e)

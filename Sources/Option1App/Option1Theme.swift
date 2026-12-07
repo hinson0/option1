@@ -57,7 +57,12 @@ enum Option1Theme {
     static let controlRadius: CGFloat = 8
 
     @MainActor
+    private static var lastAppliedAppearance: AppAppearance?
+
+    @MainActor
     static func applyApplicationAppearance(_ appearance: AppAppearance) {
+        guard lastAppliedAppearance != appearance else { return }
+        lastAppliedAppearance = appearance
         switch appearance {
         case .dark:
             NSApp.appearance = NSAppearance(named: .darkAqua)

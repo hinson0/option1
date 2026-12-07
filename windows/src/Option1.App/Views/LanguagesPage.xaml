@@ -64,7 +64,8 @@
                                  VerticalContentAlignment="Center"
                                  Style="{StaticResource Option1TextBox}"
                                  AutomationProperties.Name="自定义目标语言名称"
-                                 TextChanged="OnCustomLanguageTextChanged" />
+                                 TextChanged="OnCustomLanguageTextChanged"
+                                 LostFocus="OnCustomLanguageLostFocus" />
                     </Grid>
                 </StackPanel>
             </StackPanel>

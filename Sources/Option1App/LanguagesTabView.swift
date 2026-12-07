@@ -43,9 +43,17 @@ struct LanguagesTabView: View {
             targetLanguageCard
             nativeAndDirectionCard
         }
+        .onDisappear {
+            viewModel.commitCustomTargetLanguageDraft()
+        }
         .onChange(of: translation.targetLanguage) { _, newValue in
             if newValue == .custom && !translation.hasNonEmptyCustomTargetLanguage {
                 isCustomLanguageFocused = true
+            }
+        }
+        .onChange(of: isCustomLanguageFocused) { _, focused in
+            if !focused {
+                viewModel.commitCustomTargetLanguageDraft()
             }
         }
     }
@@ -95,10 +103,13 @@ struct LanguagesTabView: View {
                     TextField(
                         "如：泰语 / 四川话 / 文言文",
                         text: Binding(
-                            get: { viewModel.config.translation.customTargetLanguage },
-                            set: { viewModel.updateCustomTargetLanguage($0) }
+                            get: { viewModel.customTargetLanguageDraft },
+                            set: { viewModel.updateCustomTargetLanguageDraft($0) }
                         )
                     )
+                    .onSubmit {
+                        viewModel.commitCustomTargetLanguageDraft()
+                    }
                     .textFieldStyle(.plain)
                     .focused($isCustomLanguageFocused)
                     .font(.system(size: 12.5))

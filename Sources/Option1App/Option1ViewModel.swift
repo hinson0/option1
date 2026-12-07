@@ -104,6 +104,7 @@ final class Option1ViewModel: ObservableObject {
     @Published var revealAPIKey: Bool = false
     @Published var config: AppConfig
     @Published var editingSelection: ActivePersonaSelection
+    @Published var customTargetLanguageDraft: String
     @Published var accessibilityTrusted: Bool = false
     @Published var launchAtLogin: Bool = false
     @Published var recordingSlot: HotkeySlot?
@@ -147,6 +148,7 @@ final class Option1ViewModel: ObservableObject {
         let config = configStore.load()
         self.config = config
         self.editingSelection = config.persona.inPlaceSelection
+        self.customTargetLanguageDraft = config.translation.customTargetLanguage
         refreshSystemState()
 
         let monitor = AccessibilityPermissionMonitor(
@@ -334,8 +336,25 @@ final class Option1ViewModel: ObservableObject {
         persistConfig()
     }
 
+    func updateCustomTargetLanguageDraft(_ value: String) {
+        if customTargetLanguageDraft != value {
+            customTargetLanguageDraft = value
+        }
+        updateCustomTargetLanguage(value)
+    }
+
+    func commitCustomTargetLanguageDraft() {
+        updateCustomTargetLanguage(customTargetLanguageDraft)
+        let normalized = config.translation.customTargetLanguage
+        if customTargetLanguageDraft != normalized {
+            customTargetLanguageDraft = normalized
+        }
+    }
+
     func updateCustomTargetLanguage(_ value: String) {
-        config.translation.customTargetLanguage = ResolvedTargetLanguage.sanitizeCustomName(value, preservingTrailingSpace: true)
+        let sanitized = ResolvedTargetLanguage.sanitizeCustomName(value)
+        guard config.translation.customTargetLanguage != sanitized else { return }
+        config.translation.customTargetLanguage = sanitized
         persistConfig()
     }
 

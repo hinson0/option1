@@ -147,7 +147,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         get => _config.Translation.CustomTargetLanguage;
         set
         {
-            var next = value ?? string.Empty;
+            var next = ResolvedTargetLanguage.SanitizeCustomName(value);
             if (_config.Translation.CustomTargetLanguage == next) return;
             UpdateConfig(_config with { Translation = _config.Translation with { CustomTargetLanguage = next } });
         }
