@@ -156,4 +156,52 @@ struct PromptBuilderTests {
         #expect(prompt.components(separatedBy: .newlines).contains("Target language: " + expected))
         #expect(!prompt.contains("EXCESS"))
     }
+
+    @Test("Custom dialect target enforces strict language priority over legacy English style prompts", arguments: TranslationDirection.allCases)
+    func customDialectOverridesEnglishStylePrompt(direction: TranslationDirection) {
+        let legacyEnglishStyle = "地道、松弛的美式/英式日常聊天口语（如 \"What'd you have for dinner?\"）。"
+        let sichuan = ResolvedTargetLanguage.resolve(
+            choice: .custom,
+            customName: "四川",
+            nativeLanguage: .simplifiedChinese
+        )
+        let messages = PromptBuilder.buildMessages(
+            for: "你今晚吃的啥子?",
+            mode: .colloquial(legacyEnglishStyle),
+            direction: direction,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: sichuan
+        )
+        let system = messages[0].content
+        #expect(system.contains("Target language: 四川"))
+        #expect(system.contains("regional dialect, or writing style"))
+        #expect(system.contains("purely as tone/register guidance"))
+        #expect(system.contains("no clarifying questions"))
+        if direction == .auto {
+            #expect(system.contains("NEVER switch to any third language"))
+        } else {
+            #expect(system.contains("NEVER switch to any other language"))
+        }
+    }
+
+    @Test("Preset non-English target also prevents style prompt from overriding output language")
+    func presetTargetOverridesEnglishStylePrompt() {
+        let legacyFormalEnglish = "正式、得体的书面及商务英语。"
+        let japanese = ResolvedTargetLanguage.resolve(
+            choice: .preset(.japanese),
+            customName: "",
+            nativeLanguage: .simplifiedChinese
+        )
+        let messages = PromptBuilder.buildMessages(
+            for: "明天见",
+            mode: .persona(label: "书面", instruction: legacyFormalEnglish),
+            direction: .auto,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: japanese
+        )
+        let system = messages[0].content
+        #expect(system.contains("Target language: Japanese"))
+        #expect(system.contains("NEVER switch to any third language"))
+        #expect(system.contains("purely as tone/register guidance"))
+    }
 }

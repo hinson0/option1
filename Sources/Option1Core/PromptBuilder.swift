@@ -35,18 +35,22 @@ public enum PromptBuilder {
 
         let targetPrompt = targetLanguage.promptName
         let nativePrompt = nativeLanguage.promptName
+        let isCustomTarget = targetLanguage.preset == nil
+        let targetRole = isCustomTarget
+            ? "\"\(targetPrompt)\" (the target language, regional dialect, or writing style specified by the user)"
+            : targetPrompt
 
         let systemPrompt: String
         switch direction {
         case .toTarget:
             systemPrompt = """
-            You are a direct, high-accuracy translator specializing in \(targetPrompt).
+            You are a direct, high-accuracy translator specializing in \(targetRole).
             Target language: \(targetPrompt)
             Target style:
             \(styleInstruction)
 
             Rules:
-            1. Translate the input into natural, idiomatic \(targetPrompt) matching the target style. Output ONLY the final translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
+            1. Translate the input into natural, idiomatic \(targetPrompt) matching the tone and register of the target style. Strictly output in \(targetPrompt) — NEVER switch to any other language even if "Target style" mentions another language or contains examples in another language (treat "Target style" purely as tone/register guidance). Output ONLY the final translation (even for fragments) — no explanations, no preambles, no clarifying questions, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
             2. Preserve inline code, technical identifiers, variable names, file paths, URLs, numbers, and paragraph/line breaks accurately.
             3. If the input is already in \(targetPrompt), lightly polish it to match the target style without adding commentary.
             \(cleanupRule)
@@ -56,19 +60,25 @@ public enum PromptBuilder {
             if targetLanguage.isCantonese && nativeLanguage.isChineseStandard {
                 detectionRule = """
                 1. Detect the dominant language / variety of the input:
-                   - If the input is written in standard Mandarin / Written Chinese (or mixed Mandarin and Cantonese), translate it into natural, idiomatic \(targetPrompt) matching the target style.
+                   - If the input is written in standard Mandarin / Written Chinese (or mixed Mandarin and Cantonese), translate it into natural, idiomatic \(targetPrompt) matching the tone and register of the target style.
                    - Otherwise (if the input is primarily vernacular Cantonese or any non-Chinese language), translate it into natural, idiomatic \(nativePrompt) matching the register and tone of the target style.
+                """
+            } else if isCustomTarget {
+                detectionRule = """
+                1. Detect the dominant language, dialect, or variety of the input (interpreting "\(targetPrompt)" as the target language, regional dialect, or writing style):
+                   - If the input is primarily standard \(nativePrompt) (or mixed \(nativePrompt) and \(targetPrompt)), translate it into natural, idiomatic \(targetPrompt) matching the tone and register of the target style.
+                   - Otherwise (if the input is primarily \(targetPrompt) or any other language), translate it into natural, idiomatic \(nativePrompt) matching the register and tone of the target style.
                 """
             } else {
                 detectionRule = """
                 1. Detect the dominant language of the input:
-                   - If the input is primarily \(nativePrompt) (or mixed \(nativePrompt) and \(targetPrompt)), translate it into natural, idiomatic \(targetPrompt) matching the target style.
+                   - If the input is primarily \(nativePrompt) (or mixed \(nativePrompt) and \(targetPrompt)), translate it into natural, idiomatic \(targetPrompt) matching the tone and register of the target style.
                    - Otherwise (if the input is primarily \(targetPrompt) or any other language), translate it into natural, idiomatic \(nativePrompt) matching the register and tone of the target style.
                 """
             }
 
             systemPrompt = """
-            You are a direct, high-accuracy bilingual translator between \(nativePrompt) and \(targetPrompt).
+            You are a direct, high-accuracy bilingual translator between \(nativePrompt) and \(targetRole).
             Native language: \(nativePrompt)
             Target language: \(targetPrompt)
             Target style:
@@ -76,7 +86,7 @@ public enum PromptBuilder {
 
             Rules:
             \(detectionRule)
-            2. Output ONLY the final translation — no explanations, no preambles, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
+            2. Strictly output in \(targetPrompt) or \(nativePrompt) per Rule 1 — NEVER switch to any third language even if "Target style" mentions another language or contains examples in another language (treat "Target style" purely as tone/register guidance). Output ONLY the final translation (even for fragments) — no explanations, no preambles, no clarifying questions, no surrounding quotation marks unless they appear in the original text, and no Markdown code fences unless present in the original text.
             3. Preserve inline code, technical identifiers, variable names, file paths, URLs, numbers, and paragraph/line breaks accurately.
             \(cleanupRule)
             """

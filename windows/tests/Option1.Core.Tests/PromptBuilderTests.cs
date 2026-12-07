@@ -90,4 +90,53 @@ public sealed class PromptBuilderTests
         Assert.Contains("Target language: " + expected, prompt.ReplaceLineEndings("\n").Split('\n'));
         Assert.DoesNotContain("EXCESS", prompt);
     }
+
+    [Theory]
+    [InlineData(TranslationDirection.ToTarget)]
+    [InlineData(TranslationDirection.Auto)]
+    public void CustomDialectTargetEnforcesStrictLanguagePriorityOverLegacyEnglishStyle(TranslationDirection direction)
+    {
+        const string legacyEnglishStyle = "地道、松弛的美式/英式日常聊天口语（如 \"What'd you have for dinner?\"）。";
+        var sichuan = ResolvedTargetLanguage.Resolve(
+            TargetLanguageChoice.Custom.Instance,
+            "四川",
+            TranslationLanguage.SimplifiedChinese);
+
+        var messages = PromptBuilder.BuildMessages(
+            "你今晚吃的啥子?",
+            new TranslationMode.Colloquial(legacyEnglishStyle),
+            direction,
+            TranslationLanguage.SimplifiedChinese,
+            sichuan);
+
+        var system = messages[0].Content;
+        Assert.Contains("Target language: 四川", system);
+        Assert.Contains("regional dialect, or writing style", system);
+        Assert.Contains("purely as tone/register guidance", system);
+        Assert.Contains("no clarifying questions", system);
+        Assert.Contains(
+            direction == TranslationDirection.Auto ? "NEVER switch to any third language" : "NEVER switch to any other language",
+            system);
+    }
+
+    [Fact]
+    public void PresetNonEnglishTargetPreventsStylePromptLanguageOverride()
+    {
+        var japanese = ResolvedTargetLanguage.Resolve(
+            new TargetLanguageChoice.Preset(TranslationLanguage.Japanese),
+            "",
+            TranslationLanguage.SimplifiedChinese);
+
+        var messages = PromptBuilder.BuildMessages(
+            "明天见",
+            new TranslationMode.Persona("书面", "正式、得体的书面及商务英语。"),
+            TranslationDirection.Auto,
+            TranslationLanguage.SimplifiedChinese,
+            japanese);
+
+        var system = messages[0].Content;
+        Assert.Contains("Target language: Japanese", system);
+        Assert.Contains("NEVER switch to any third language", system);
+        Assert.Contains("purely as tone/register guidance", system);
+    }
 }
