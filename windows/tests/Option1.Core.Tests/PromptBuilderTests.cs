@@ -94,49 +94,81 @@ public sealed class PromptBuilderTests
     [Theory]
     [InlineData(TranslationDirection.ToTarget)]
     [InlineData(TranslationDirection.Auto)]
-    public void CustomDialectTargetEnforcesStrictLanguagePriorityOverLegacyEnglishStyle(TranslationDirection direction)
+    public void CustomBareChinesePlaceNameExpandsToDialectAndStripsLegacyEnglishStyle(TranslationDirection direction)
     {
-        const string legacyEnglishStyle = "地道、松弛的美式/英式日常聊天口语（如 \"What'd you have for dinner?\"）。";
-        var sichuan = ResolvedTargetLanguage.Resolve(
+        const string legacyEnglishStyle = """
+            首先我的内容或许有错字,语气词.这些词汇你需要自动过滤掉.
+            地道、松弛的美式/英式日常聊天口语（如 "What'd you have for dinner?"）。
+            - 遇到中式热词（如 no zuo no die、niubility）自然使用。
+            """;
+        var fuzhou = ResolvedTargetLanguage.Resolve(
             TargetLanguageChoice.Custom.Instance,
-            "四川",
+            "江西抚州",
             TranslationLanguage.SimplifiedChinese);
 
         var messages = PromptBuilder.BuildMessages(
-            "你今晚吃的啥子?",
+            "这次肯定老老实实飙四川话",
             new TranslationMode.Colloquial(legacyEnglishStyle),
             direction,
             TranslationLanguage.SimplifiedChinese,
-            sichuan);
+            fuzhou);
 
         var system = messages[0].Content;
-        Assert.Contains("Target language: 四川", system);
-        Assert.Contains("regional dialect, or writing style", system);
-        Assert.Contains("purely as tone/register guidance", system);
+        Assert.Contains("Target language: 江西抚州", system);
+        Assert.Contains("江西抚州话（江西抚州地道方言）", system);
+        Assert.Contains("自动过滤掉", system);
+        Assert.DoesNotContain("美式/英式", system);
+        Assert.DoesNotContain("What'd you have for dinner?", system);
+        Assert.DoesNotContain("no zuo no die", system, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("NEVER output English", system);
         Assert.Contains("no clarifying questions", system);
-        Assert.Contains(
-            direction == TranslationDirection.Auto ? "NEVER switch to any third language" : "NEVER switch to any other language",
-            system);
+
+        var classical = ResolvedTargetLanguage.Resolve(
+            TargetLanguageChoice.Custom.Instance,
+            "文言文",
+            TranslationLanguage.SimplifiedChinese);
+        var classicalSystem = PromptBuilder.BuildMessages(
+            "明天见",
+            new TranslationMode.Persona("书面", "正式、得体的书面及商务英语。"),
+            direction,
+            TranslationLanguage.SimplifiedChinese,
+            classical)[0].Content;
+        Assert.DoesNotContain("文言文话", classicalSystem);
+        Assert.DoesNotContain("商务英语", classicalSystem);
+        Assert.Contains("商务表达", classicalSystem);
     }
 
     [Fact]
-    public void PresetNonEnglishTargetPreventsStylePromptLanguageOverride()
+    public void PresetNonEnglishTargetStripsLegacyEnglishStyleWhileCustomEnglishPreservesIt()
     {
         var japanese = ResolvedTargetLanguage.Resolve(
             new TargetLanguageChoice.Preset(TranslationLanguage.Japanese),
             "",
             TranslationLanguage.SimplifiedChinese);
 
-        var messages = PromptBuilder.BuildMessages(
+        var jaSystem = PromptBuilder.BuildMessages(
             "明天见",
             new TranslationMode.Persona("书面", "正式、得体的书面及商务英语。"),
             TranslationDirection.Auto,
             TranslationLanguage.SimplifiedChinese,
-            japanese);
+            japanese)[0].Content;
 
-        var system = messages[0].Content;
-        Assert.Contains("Target language: Japanese", system);
-        Assert.Contains("NEVER switch to any third language", system);
-        Assert.Contains("purely as tone/register guidance", system);
+        Assert.Contains("Target language: Japanese", jaSystem);
+        Assert.Contains("NEVER output English", jaSystem);
+        Assert.DoesNotContain("商务英语", jaSystem);
+        Assert.Contains("商务表达", jaSystem);
+
+        var customEnglish = ResolvedTargetLanguage.Resolve(
+            TargetLanguageChoice.Custom.Instance,
+            "美式英语",
+            TranslationLanguage.SimplifiedChinese);
+        var enSystem = PromptBuilder.BuildMessages(
+            "明天见",
+            new TranslationMode.Colloquial(),
+            TranslationDirection.Auto,
+            TranslationLanguage.SimplifiedChinese,
+            customEnglish)[0].Content;
+        Assert.DoesNotContain("NEVER output English", enSystem);
+        Assert.Contains("no zuo no die", enSystem, StringComparison.OrdinalIgnoreCase);
     }
 }

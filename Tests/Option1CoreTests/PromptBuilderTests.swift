@@ -157,34 +157,53 @@ struct PromptBuilderTests {
         #expect(!prompt.contains("EXCESS"))
     }
 
-    @Test("Custom dialect target enforces strict language priority over legacy English style prompts", arguments: TranslationDirection.allCases)
+    @Test("Custom bare Chinese place name expands to dialect and strips legacy English wording from style prompts", arguments: TranslationDirection.allCases)
     func customDialectOverridesEnglishStylePrompt(direction: TranslationDirection) {
-        let legacyEnglishStyle = "地道、松弛的美式/英式日常聊天口语（如 \"What'd you have for dinner?\"）。"
-        let sichuan = ResolvedTargetLanguage.resolve(
+        let legacyEnglishStyle = """
+        首先我的内容或许有错字,语气词.这些词汇你需要自动过滤掉.
+        地道、松弛的美式/英式日常聊天口语（如 "What'd you have for dinner?"）。
+        - 遇到中式热词（如 no zuo no die、niubility）自然使用。
+        """
+        let fuzhou = ResolvedTargetLanguage.resolve(
             choice: .custom,
-            customName: "四川",
+            customName: "江西抚州",
             nativeLanguage: .simplifiedChinese
         )
         let messages = PromptBuilder.buildMessages(
-            for: "你今晚吃的啥子?",
+            for: "这次肯定老老实实飙四川话",
             mode: .colloquial(legacyEnglishStyle),
             direction: direction,
             nativeLanguage: .simplifiedChinese,
-            targetLanguage: sichuan
+            targetLanguage: fuzhou
         )
         let system = messages[0].content
-        #expect(system.contains("Target language: 四川"))
-        #expect(system.contains("regional dialect, or writing style"))
-        #expect(system.contains("purely as tone/register guidance"))
+        #expect(system.contains("Target language: 江西抚州"))
+        #expect(system.contains("江西抚州话（江西抚州地道方言）"))
+        #expect(system.contains("自动过滤掉"))
+        #expect(!system.contains("美式/英式"))
+        #expect(!system.contains("What'd you have for dinner?"))
+        #expect(!system.localizedCaseInsensitiveContains("no zuo no die"))
+        #expect(system.contains("NEVER output English"))
         #expect(system.contains("no clarifying questions"))
-        if direction == .auto {
-            #expect(system.contains("NEVER switch to any third language"))
-        } else {
-            #expect(system.contains("NEVER switch to any other language"))
-        }
+
+        let classical = ResolvedTargetLanguage.resolve(
+            choice: .custom,
+            customName: "文言文",
+            nativeLanguage: .simplifiedChinese
+        )
+        let classicalSystem = PromptBuilder.buildMessages(
+            for: "明天见",
+            mode: .persona(label: "书面", instruction: "正式、得体的书面及商务英语。"),
+            direction: direction,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: classical
+        )[0].content
+        #expect(!classicalSystem.contains("文言文话"))
+        #expect(!classicalSystem.contains("商务英语"))
+        #expect(classicalSystem.contains("商务表达"))
     }
 
-    @Test("Preset non-English target also prevents style prompt from overriding output language")
+    @Test("Preset non-English target strips legacy English style wording while custom English preserves it")
     func presetTargetOverridesEnglishStylePrompt() {
         let legacyFormalEnglish = "正式、得体的书面及商务英语。"
         let japanese = ResolvedTargetLanguage.resolve(
@@ -192,16 +211,31 @@ struct PromptBuilderTests {
             customName: "",
             nativeLanguage: .simplifiedChinese
         )
-        let messages = PromptBuilder.buildMessages(
+        let jaSystem = PromptBuilder.buildMessages(
             for: "明天见",
             mode: .persona(label: "书面", instruction: legacyFormalEnglish),
             direction: .auto,
             nativeLanguage: .simplifiedChinese,
             targetLanguage: japanese
+        )[0].content
+        #expect(jaSystem.contains("Target language: Japanese"))
+        #expect(jaSystem.contains("NEVER output English"))
+        #expect(!jaSystem.contains("商务英语"))
+        #expect(jaSystem.contains("商务表达"))
+
+        let customEnglish = ResolvedTargetLanguage.resolve(
+            choice: .custom,
+            customName: "美式英语",
+            nativeLanguage: .simplifiedChinese
         )
-        let system = messages[0].content
-        #expect(system.contains("Target language: Japanese"))
-        #expect(system.contains("NEVER switch to any third language"))
-        #expect(system.contains("purely as tone/register guidance"))
+        let enSystem = PromptBuilder.buildMessages(
+            for: "明天见",
+            mode: .colloquial(),
+            direction: .auto,
+            nativeLanguage: .simplifiedChinese,
+            targetLanguage: customEnglish
+        )[0].content
+        #expect(!enSystem.contains("NEVER output English"))
+        #expect(enSystem.localizedCaseInsensitiveContains("no zuo no die"))
     }
 }
