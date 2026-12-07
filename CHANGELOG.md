@@ -2,6 +2,16 @@
 
 All notable changes to `option1` (formerly `smart1`) are documented in this file.
 
+## [2.5.3] - 2026-12-07
+
+### Fixed
+- **Strip legacy English wording from style prompts on non-English language pairs (macOS & Windows)**:
+  - Automatically neutralizes legacy English-specific wording and example phrases (such as `书面及商务英语`, `美式/英式日常聊天口语`, and English slang examples) in `PromptBuilder` whenever English is neither the native nor target language, while preserving user-defined cleanup rules and tone guidance and adding a hard `NEVER output English` lock.
+  - Preserves English examples intact when targeting built-in English or custom English variants (e.g. `美式英语`).
+- **Support bare Chinese place names as custom dialects without requiring a "话" suffix (macOS & Windows)**:
+  - Automatically interprets 2–8 character bare Chinese place names (such as `四川`, `江西抚州`, `东北`, `潮汕`) as that region's authentic spoken dialect inside the translation prompt without altering UI display labels or misclassifying suffixed languages/styles (e.g. `文言文`, `泰语`).
+  - Prevents formal style presets from flattening regional Chinese dialects back into standard Mandarin.
+
 ## [2.5.2] - 2026-12-07
 
 ### Fixed
